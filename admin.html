@@ -585,7 +585,7 @@
       </section>
 
       <el-dialog title="分类管理" :visible.sync="categoryDialogVisible" width="480px" custom-class="category-dialog"
-        :close-on-click-modal="false">
+        append-to-body :close-on-click-modal="false">
         <p class="dialog-tip">分类会显示在公开上传页的下拉框中。删除分类不会删除文件，已使用该分类的文件将显示为未分类。</p>
         <div class="dialog-create">
           <el-input v-model="newCategoryName" size="small" placeholder="新分类名称" maxlength="40"
