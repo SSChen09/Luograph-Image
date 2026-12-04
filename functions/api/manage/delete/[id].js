@@ -1,5 +1,6 @@
 import { jsonResponse } from "../../../utils/http.js";
 import { getMetadata } from "../../../utils/metadata.js";
+import { deletePrettyPath } from "../../../utils/prettylink.js";
 import { deleteShortLink } from "../../../utils/shortlink.js";
 
 export async function onRequest(context) {
@@ -10,6 +11,9 @@ export async function onRequest(context) {
 
     if (metadata?.shortId) {
         await deleteShortLink(env, metadata.shortId);
+    }
+    if (metadata?.prettyPath) {
+        await deletePrettyPath(env, metadata.prettyPath);
     }
 
     return jsonResponse(params.id);

@@ -12,12 +12,27 @@ function createMockR2() {
       operations.put.push({ key, options });
       store.set(key, { value, options });
     },
-    async get(key) {
-      operations.get.push(key);
+    async get(key, options = {}) {
+      operations.get.push({ key, options });
       const entry = store.get(key);
       if (!entry) return null;
+      const size = Buffer.byteLength(entry.value);
+      let body = entry.value;
+      let range = null;
+      const header = options.range && typeof options.range.get === 'function'
+        ? options.range.get('Range')
+        : null;
+      const match = header && /^bytes=(\d+)-(\d*)$/.exec(header);
+      if (match) {
+        const start = Number(match[1]);
+        const end = match[2] ? Math.min(Number(match[2]), size - 1) : size - 1;
+        body = Buffer.from(entry.value).subarray(start, end + 1);
+        range = { offset: start, length: end - start + 1 };
+      }
       return {
-        body: entry.value,
+        body,
+        size,
+        range,
         httpEtag: '"mock-etag"',
         writeHttpMetadata(headers) {
           const contentType = entry.options?.httpMetadata?.contentType;
@@ -177,6 +192,27 @@ describe('storage providers', function () {
       }));
 
       assert.strictEqual(res.status, 404);
+    });
+
+    it('forwards byte ranges to r2 and returns 206', async function () {
+      const { onRequest } = await import('../functions/file/[id].js');
+      const img_r2 = createMockR2();
+      await img_r2.put('r2-0123456789abcdef0123456789abcdef.png', '0123456789abcdef', {
+        httpMetadata: { contentType: 'video/mp4' },
+      });
+
+      const res = await onRequest(makeContext({
+        request: new Request('https://example.com/file/r2-0123456789abcdef0123456789abcdef.png', {
+          headers: { Range: 'bytes=4-7' },
+        }),
+        env: { img_r2 },
+        params: { id: 'r2-0123456789abcdef0123456789abcdef.png' },
+      }));
+
+      assert.strictEqual(res.status, 206);
+      assert.strictEqual(res.headers.get('Content-Range'), 'bytes 4-7/16');
+      assert.strictEqual(await res.text(), '4567');
+      assert.strictEqual(img_r2.operations.get[0].options.range.get('Range'), 'bytes=4-7');
     });
   });
 });

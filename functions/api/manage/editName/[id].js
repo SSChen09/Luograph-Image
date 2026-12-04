@@ -5,7 +5,7 @@ export async function onRequest(context) {
     const { request, params, env } = context;
 
     const url = new URL(request.url);
-    const fileName = url.searchParams.get('newName') || params.name;
+    const fileName = url.searchParams.get('newName') || params.id;
     const metadata = await updateMetadata(env, params.id, current => {
         current.fileName = fileName;
         return current;

@@ -7,6 +7,8 @@ import {
     validateTelegramConfig,
 } from '../utils/telegram.js';
 
+import { buildCaption } from '../utils/telegram-caption.js';
+
 export const telegramProvider = {
     key: 'telegram',
 
@@ -14,9 +16,15 @@ export const telegramProvider = {
         validateTelegramConfig(env);
     },
 
-    async upload(env, file, { fileExtension }) {
+    async upload(env, file, { fileName, fileExtension, remark = '', categoryName = '' }) {
         const { endpoint, field } = getUploadTarget(file);
-        const formData = createTelegramFormData(env.TG_Chat_ID, field, file);
+        const caption = buildCaption({
+            timestamp: Date.now(),
+            categoryName,
+            fileName: fileName || file.name || '',
+            remark,
+        });
+        const formData = createTelegramFormData(env.TG_Chat_ID, field, file, caption);
 
         const result = await sendToTelegram(formData, endpoint, env);
         if (!result.success) {
@@ -28,7 +36,11 @@ export const telegramProvider = {
             throw new Error('Failed to get file ID');
         }
 
-        return `${fileId}.${fileExtension}`;
+        return {
+            id: `${fileId}.${fileExtension}`,
+            telegramMessageId: result.data?.result?.message_id ?? null,
+            telegramChatId: String(env.TG_Chat_ID),
+        };
     },
 
     async fetchFile(env, request, url, fileId) {

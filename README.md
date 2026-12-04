@@ -14,7 +14,7 @@ English|[中文](README-zh.md)
 - [How to Obtain Telegram Bot Token and Chat ID](#how-to-obtain-telegram-bot_token-and-chat_id)
 - [Configuration Reference](#configuration-reference): all environment variables and the KV binding
 - [Features](#features)
-- [Optional Features Guide](#optional-features-guide): dashboard / upload protection / short links / image review / anti-hotlinking / R2 storage / site customization / whitelist mode / custom domain
+- [Optional Features Guide](#optional-features-guide): dashboard / categories / upload protection / short links / image review / anti-hotlinking / R2 storage / site customization / whitelist mode / custom domain
 - [Upload API](#upload-api)
 - [Limitations and Free Quotas](#limitations-and-free-quotas)
 - [How to Update if Already Deployed?](#how-to-update-if-already-deployed)
@@ -119,7 +119,7 @@ Bindings (`Settings` -> `Functions`):
 
 8. Pluggable storage: files live on Telegram by default, or in a Cloudflare R2 bucket with one environment variable — old links keep working either way
 
-9. Batch upload with drag & drop and paste support, per-file progress, and one-click copy as URL / Markdown / BBCode / HTML; optional anti-hotlinking via a referer allowlist
+9. Batch upload with drag & drop and paste support, per-file progress, and one-click copy as URL / Markdown / BBCode / HTML; choose a dashboard category per upload, get readable links such as `/bilibili/xxx.jpg`, and attach a note shown in Telegram captions; optional anti-hotlinking via a referer allowlist
 
 10. Deployment self-check: when configuration is incomplete the homepage says which environment variable or binding is missing and where to set it, instead of failing on the first upload
 
@@ -135,6 +135,14 @@ Disabled by default. To enable: in the Cloudflare Pages backend, click `Settings
 The dashboard supports: total image count, filename search, paginated loading, online preview, rename, blacklist/whitelist management, record deletion, and grid/waterfall views. See the [Update Log](#update-log) for detailed descriptions and screenshots of each feature.
 
 Note: the dashboard "delete" action only removes the record from the list; it does not delete the source file from Telegram. To prevent a file from loading, use the blacklist feature.
+
+### Categories
+
+Requires the `img_url` KV binding and an enabled dashboard. Categories are managed only from the dashboard (`管理分类`): create, rename, delete, filter the records already loaded in the list by category, and assign a category to each file from the list. The public upload form shows a read-only category picker fed by `GET /api/categories`; leaving it empty uploads the file as uncategorized. Creating, renaming and deleting categories still requires the dashboard. Deleting a category only removes it from the category list — files keep their assignment and are shown as uncategorized.
+
+When a file is uploaded with a category and KV is bound, the response uses a readable path such as `/bilibili/xxx.jpg`; `/file/bilibili/xxx.jpg` works as an alias, and the path is stored in KV under an internal `path:` key. If `bilibili/xxx.jpg` is already taken, a numeric suffix is added (`xxx-2.jpg`). Renaming or deleting a category does not move links that were already generated, so old links keep working.
+
+When storing files in Telegram, every uploaded message gets a caption with the upload time in UTC, the category hashtag (`#bilibili`, or `#未分类` when none), an optional remark supplied on the upload page, and the original filename. Assigning a file to a category from the dashboard updates its Telegram caption in place for Bot API uploads; renaming or deleting a category does not rewrite captions of files that already use it. R2 files and files uploaded before this feature have no Telegram message to edit, so only the dashboard category changes.
 
 #### Dashboard Login
 
@@ -155,7 +163,7 @@ Uploads are public by default. To protect only the public upload endpoint, set b
 
 ### Short Links
 
-Disabled by default. With a KV namespace bound and `ENABLE_SHORT_URLS=true`, uploads return short links like `/file/AbC123` (length configurable via `SHORT_URL_LENGTH`, 4-16, default 6), and the dashboard copy buttons prefer the short link. Existing long links are unaffected and keep working.
+Disabled by default. With a KV namespace bound and `ENABLE_SHORT_URLS=true`, uploads return short links like `/file/AbC123` (length configurable via `SHORT_URL_LENGTH`, 4-16, default 6), and the dashboard copy buttons prefer the short link. Existing long links are unaffected and keep working. Files uploaded with a category get a readable category link (see [Categories](#categories)) even when this option is off.
 
 ### Enable Image Review
 
@@ -211,10 +219,22 @@ The upload endpoint is `POST /upload` using `multipart/form-data`, with the file
 curl -F "file=@/path/to/image.png" https://your.domain/upload
 ```
 
-The response is a JSON array where `src` is the file's access path (with short links enabled, this returns the short link directly):
+The response is a JSON array where `src` is the file's access path (with short links enabled, this returns the short link directly; a categorized upload returns its readable category path):
 
 ```json
 [{ "src": "/file/abc123def456.png" }]
+```
+
+An optional `categoryId` field can be sent to assign the file to a dashboard category. The id is the one returned by `GET /api/categories`; an unknown id returns `400` before anything is uploaded:
+
+```bash
+curl -F "file=@/path/to/image.png" -F "categoryId=cat-1234abcd" https://your.domain/upload
+```
+
+An optional `remark` field (up to 200 characters) can be sent with the upload. It is stored with the file and, when storing to Telegram, appended to the message caption:
+
+```bash
+curl -F "file=@/path/to/image.png" -F "remark=weekend trip" https://your.domain/upload
 ```
 
 If `UPLOAD_BASIC_USER` and `UPLOAD_BASIC_PASS` are configured, include Basic Auth with the request:

@@ -147,6 +147,26 @@ describe('file proxy function', function () {
     assert.strictEqual(res.headers.get('Content-Type'), 'application/octet-stream');
   });
 
+  it('serves an upstream svg as a download, never inline', async function () {
+    const onRequest = await getOnRequest();
+
+    fetchMock = installFetchMock(async () => new Response('<svg/>', {
+      status: 200,
+      headers: { 'Content-Type': 'image/svg+xml' },
+    }));
+
+    const res = await onRequest(makeContext({
+      request: new Request('https://example.com/file/sketch.svg'),
+      env: {},
+      params: { id: 'sketch.svg' },
+    }));
+
+    assert.strictEqual(res.status, 200);
+    assert.strictEqual(res.headers.get('Content-Type'), 'application/octet-stream');
+    assert.match(res.headers.get('Content-Disposition'), /^attachment; filename="sketch\.svg"$/);
+    assert.strictEqual(res.headers.get('X-Content-Type-Options'), 'nosniff');
+  });
+
   it('does not force inline disposition for non-previewable files', async function () {
     const onRequest = await getOnRequest();
 
@@ -411,5 +431,24 @@ describe('file proxy function', function () {
     assert.strictEqual(await res.text(), 'image-body');
     assert.deepStrictEqual(img_url.operations.get, []);
     assert.deepStrictEqual(img_url.operations.put, []);
+  });
+
+  it('does not treat arbitrary same-origin admin-like paths as admin referers', async function () {
+    const onRequest = await getOnRequest();
+    const img_url = createMockKV({
+      'cat.png': { ...baseMetadata, ListType: 'Block' },
+    });
+    const headers = new Headers({ Referer: 'https://example.com/blog/admin.html' });
+
+    fetchMock = installFetchMock(async () => new Response('image-body', { status: 200 }));
+
+    const res = await onRequest(makeContext({
+      request: new Request('https://example.com/file/cat.png', { headers }),
+      env: { img_url },
+      params: { id: 'cat.png' },
+    }));
+
+    assert.strictEqual(res.status, 302);
+    assert.strictEqual(res.headers.get('Location'), 'https://static-res.pages.dev/teleimage/img-block-compressed.png');
   });
 });

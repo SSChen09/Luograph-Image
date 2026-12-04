@@ -21,7 +21,7 @@ export const r2Provider = {
             },
         });
 
-        return id;
+        return { id };
     },
 
     async fetchFile(env, request, url, fileId) {
@@ -29,7 +29,8 @@ export const r2Provider = {
             return new Response('R2 bucket binding (img_r2) is not configured', { status: 500 });
         }
 
-        const object = await env.img_r2.get(fileId);
+        const range = request.headers.get('Range');
+        const object = await env.img_r2.get(fileId, range ? { range: request.headers } : undefined);
         if (!object) {
             return new Response('Not Found', { status: 404 });
         }
@@ -41,8 +42,20 @@ export const r2Provider = {
         if (object.httpEtag) {
             headers.set('ETag', object.httpEtag);
         }
+        headers.set('Accept-Ranges', 'bytes');
 
-        return new Response(object.body, { status: 200, headers });
+        let status = 200;
+        if (object.range && typeof object.range.offset === 'number' && typeof object.range.length === 'number') {
+            const start = object.range.offset;
+            const end = start + object.range.length - 1;
+            headers.set('Content-Range', `bytes ${start}-${end}/${object.size}`);
+            headers.set('Content-Length', String(object.range.length));
+            status = 206;
+        } else if (typeof object.size === 'number') {
+            headers.set('Content-Length', String(object.size));
+        }
+
+        return new Response(object.body, { status, headers });
     },
 
     ownsId(fileId) {

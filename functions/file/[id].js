@@ -32,9 +32,9 @@ export async function onRequest(context) {
     // If the response is OK, proceed with further checks
     if (!response.ok) return response;
 
-    // Allow the admin page to directly view the image
-    const isAdmin = request.headers.get('Referer')?.includes(`${url.origin}/admin`);
-    if (isAdmin) {
+    // Allow the admin pages to directly view the image (including blacklisted
+    // ones) without bypassing this check for arbitrary same-origin paths.
+    if (isAdminReferer(request, url)) {
         return withFileHeaders(response, fileId);
     }
 
@@ -89,6 +89,18 @@ async function resolveRequestedId(env, requestedId) {
 // ALLOWED_REFERERS is a comma-separated hostname allowlist ("example.com,*.example.org").
 // Empty referers (direct visits, curl, native apps) always pass, as does the
 // deployment's own origin; the feature is opt-in and off when the var is unset.
+function isAdminReferer(request, url) {
+    const referer = request.headers.get('Referer');
+    if (!referer) return false;
+    try {
+        const parsed = new URL(referer);
+        return parsed.origin === url.origin
+            && /^\/admin(?:-(?:imgtc|waterfall))?(?:\.html)?(?:\/|$)/.test(parsed.pathname);
+    } catch {
+        return false;
+    }
+}
+
 function isRefererAllowed(env, request, url) {
     const allowlist = String(env.ALLOWED_REFERERS || '')
         .split(',')
@@ -157,15 +169,29 @@ function withFileHeaders(response, filename) {
     const correctedType = isUsableContentType(upstreamType) ? null : contentTypeFromFilename(filename);
     const effectiveType = correctedType || upstreamType;
     const inline = isPreviewableContent(effectiveType) || isPreviewableFilename(filename);
+    const headers = new Headers(response.headers);
+
+    // Never render active content (SVG/HTML/XML) inline on our own origin, even
+    // when the upstream storage hands it back with an active Content-Type.
+    if (isActiveContentType(upstreamType) || isActiveContentType(correctedType)) {
+        headers.set('Content-Type', 'application/octet-stream');
+        headers.set('Content-Disposition', `attachment; filename="${escapeFilename(filename)}"`);
+        headers.set('X-Content-Type-Options', 'nosniff');
+        return new Response(response.body, {
+            status: response.status,
+            statusText: response.statusText,
+            headers,
+        });
+    }
 
     if (!correctedType && !inline) {
         return response;
     }
 
-    const headers = new Headers(response.headers);
     if (correctedType) {
         headers.set('Content-Type', correctedType);
     }
+    headers.set('X-Content-Type-Options', 'nosniff');
     if (inline) {
         headers.set('Content-Disposition', `inline; filename="${escapeFilename(filename)}"`);
     }
@@ -175,6 +201,10 @@ function withFileHeaders(response, filename) {
         statusText: response.statusText,
         headers,
     });
+}
+
+function isActiveContentType(contentType) {
+    return /^(?:image\/svg\+xml|text\/html|application\/xhtml\+xml|text\/xml)\b/i.test(contentType || '');
 }
 
 function isUsableContentType(contentType) {
@@ -221,9 +251,9 @@ function isPreviewableContent(contentType) {
 }
 
 function isPreviewableFilename(filename) {
-    return /\.(?:avif|bmp|gif|ico|jpe?g|png|svg|webp|apng|mp4|m4v|mov|webm|ogv|mp3|m4a|ogg|oga|wav|flac|aac|pdf)$/i.test(String(filename));
+    return /\.(?:avif|bmp|gif|ico|jpe?g|png|webp|apng|mp4|m4v|mov|webm|ogv|mp3|m4a|ogg|oga|wav|flac|aac|pdf)$/i.test(String(filename));
 }
 
 function escapeFilename(filename) {
-    return String(filename).replace(/["\\]/g, '_');
+    return String(filename).replace(/["\\\r\n\u0000-\u001f\u007f]/g, '_');
 }

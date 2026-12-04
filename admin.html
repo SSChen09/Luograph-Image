@@ -1,118 +1,622 @@
 <!DOCTYPE html>
-<html>
+<html lang="zh-CN">
 
 <head>
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Telegraph-Image | 管理后台</title>
   <!-- import CSS -->
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/element-ui@2.15.3/lib/theme-chalk/index.css"
     integrity="sha256-ghr1zmXTODLKl1HULQd6fq1MIe7m3FJiNTOCT8sddLM=" crossorigin="anonymous">
   <style>
-    .el-image__inner.el-image__inner {
-      width: 100%;
-      height: 90px;
+    :root {
+      --accent: #0b8ff0;
+      --accent-strong: #0077d4;
+      --accent-soft: rgba(11, 143, 240, .1);
+      --ink: #142033;
+      --body: #55637a;
+      --muted: #7c8ba0;
+      --line: #e8edf3;
+      --card: rgba(255, 255, 255, .985);
+      --shadow-lg: 0 30px 80px -24px rgba(8, 20, 40, .5), 0 8px 24px -14px rgba(8, 20, 40, .22);
     }
 
-    .el-image {
-      text-align: center;
+    * { box-sizing: border-box; }
+
+    html {
+      min-height: 100%;
+      background: #08111d;
     }
 
-    .el-button+.el-button {
+    body {
       margin: 0;
+      min-height: 100vh;
+      color: var(--body);
+      font-family: "Inter", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+      -webkit-font-smoothing: antialiased;
+      background:
+        radial-gradient(1000px 600px at 12% -10%, rgba(16, 150, 255, .24), transparent 60%),
+        radial-gradient(800px 500px at 100% 0%, rgba(110, 200, 255, .12), transparent 55%),
+        linear-gradient(180deg, #07111f 0%, #0b1728 50%, #08111d 100%);
+      background-attachment: fixed;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      background-image:
+        linear-gradient(rgba(255, 255, 255, .035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, .035) 1px, transparent 1px);
+      background-size: 46px 46px;
+      -webkit-mask-image: radial-gradient(900px 520px at 50% 0%, #000 0%, transparent 80%);
+      mask-image: radial-gradient(900px 520px at 50% 0%, #000 0%, transparent 80%);
+    }
+
+    a { color: inherit; }
+
+    #app { min-height: 100vh; position: relative; }
+
+    .admin-page {
+      position: relative;
+      z-index: 1;
+      width: min(1440px, 100%);
+      min-height: 100vh;
+      margin: 0 auto;
+      padding: 22px clamp(16px, 3vw, 36px) 30px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ---- top bar ---- */
+    .admin-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+      flex-wrap: wrap;
+      padding: 4px 0 20px;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      color: #fff;
+      text-decoration: none;
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: .2px;
+      text-shadow: 0 2px 16px rgba(0, 0, 0, .26);
+    }
+
+    .brand .mark {
+      width: 34px;
+      height: 34px;
+      border-radius: 11px;
+      flex: none;
+      display: grid;
+      place-items: center;
+      color: #fff;
+      background: linear-gradient(145deg, #38c6ff, #0786e6);
+      box-shadow: 0 8px 20px -8px rgba(11, 143, 240, .75), inset 0 1px 0 rgba(255, 255, 255, .35);
+    }
+
+    .mark svg { width: 19px; height: 19px; }
+
+    .brand-name {
+      max-width: 240px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .brand-divider {
+      width: 1px;
+      height: 14px;
+      background: rgba(255, 255, 255, .2);
+    }
+
+    .brand-sub {
+      color: rgba(255, 255, 255, .48);
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: .08em;
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .top-link {
+      padding: 8px 12px;
+      color: rgba(255, 255, 255, .72);
+      text-decoration: none;
+      font-size: 12px;
+      font-weight: 600;
+      border: 1px solid rgba(255, 255, 255, .14);
+      border-radius: 999px;
+      background: rgba(255, 255, 255, .06);
+      transition: background .2s ease, border-color .2s ease, color .2s ease, transform .2s ease;
+    }
+
+    .top-link:hover {
+      color: #fff;
+      border-color: rgba(255, 255, 255, .28);
+      background: rgba(255, 255, 255, .11);
+      transform: translateY(-1px);
+    }
+
+    .logout-btn.el-button {
+      height: 30px;
+      padding: 0 13px;
+      color: #fff;
+      border-color: rgba(255, 255, 255, .18);
+      background: rgba(255, 255, 255, .08);
+      box-shadow: none;
+    }
+
+    .logout-btn.el-button:hover,
+    .logout-btn.el-button:focus {
+      color: #fff;
+      border-color: rgba(255, 255, 255, .32);
+      background: rgba(255, 255, 255, .14);
+    }
+
+    /* ---- hero ---- */
+    .admin-hero {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 28px;
+      margin: 12px 0 24px;
+    }
+
+    .eyebrow {
+      display: inline-block;
+      margin-bottom: 10px;
+      color: #7cc8ff;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: .2em;
+    }
+
+    .admin-hero h1 {
+      margin: 0;
+      color: #fff;
+      font-size: clamp(30px, 3.4vw, 44px);
+      line-height: 1.15;
+      letter-spacing: -.02em;
+      text-shadow: 0 18px 40px rgba(0, 0, 0, .3);
+    }
+
+    .admin-hero p {
+      margin: 10px 0 0;
+      color: rgba(255, 255, 255, .6);
+      font-size: 13px;
+      line-height: 1.7;
+    }
+
+    .hero-stats { display: flex; gap: 10px; flex: none; }
+
+    .stat {
+      min-width: 110px;
+      padding: 12px 16px;
+      border: 1px solid rgba(255, 255, 255, .12);
+      border-radius: 16px;
+      background: rgba(255, 255, 255, .06);
+      -webkit-backdrop-filter: blur(12px);
+      backdrop-filter: blur(12px);
+    }
+
+    .stat strong { display: block; color: #fff; font-size: 23px; line-height: 1.1; }
+    .stat span { display: block; margin-top: 3px; color: rgba(255, 255, 255, .5); font-size: 11px; }
+
+    /* ---- panel ---- */
+    .panel {
+      padding: 22px;
+      border: 1px solid rgba(255, 255, 255, .6);
+      border-radius: 24px;
+      background: var(--card);
+      box-shadow: var(--shadow-lg);
+    }
+
+    .panel-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .panel-head h2 { margin: 0; color: var(--ink); font-size: 17px; font-weight: 800; letter-spacing: -.01em; }
+    .panel-head p { margin: 4px 0 0; color: var(--muted); font-size: 12px; line-height: 1.6; }
+
+    .panel-count {
+      flex: none;
+      padding: 5px 10px;
+      color: var(--accent-strong);
+      font-size: 11px;
+      font-weight: 700;
+      border-radius: 999px;
+      background: var(--accent-soft);
+    }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      flex-wrap: wrap;
+      margin: 18px 0 14px;
+    }
+
+    .search-input { width: 270px; }
+    .filter-select { width: 170px; }
+    .manage-btn { margin-left: auto; }
+
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      border-radius: 14px;
+    }
+
+    .table-hint { display: none; margin: -4px 0 8px; color: var(--muted); font-size: 11px; }
+
+    .record-table { width: 100%; min-width: 980px; }
+
+    .file-name {
+      max-width: 260px;
+      overflow: hidden;
+      color: var(--ink);
+      font-size: 13px;
+      font-weight: 700;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+
+    .file-sub { margin-top: 3px; color: var(--muted); font-size: 11px; }
+
+    .thumb { display: flex; justify-content: center; }
+
+    .thumb-img {
+      display: block;
+      width: 108px;
+      height: 72px;
+      overflow: hidden;
+      border-radius: 10px;
+      background: #f2f6fb;
+    }
+
+    .thumb-img .el-image__inner { width: 100%; height: 100%; object-fit: cover; }
+
+    .thumb-video {
+      width: 108px;
+      height: 72px;
+      border-radius: 10px;
+      object-fit: cover;
+      background: #0b1420;
+    }
+
+    .status-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
+    .meta-link { color: var(--accent-strong); font-size: 11px; font-weight: 600; cursor: pointer; }
+
+    .meta-json {
+      max-width: 360px;
+      max-height: 260px;
+      margin: 0;
+      overflow: auto;
+      color: #46566e;
+      font-size: 11px;
+      line-height: 1.6;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+
+    .action-row { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 5px; }
+
+    .table-foot {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 48px;
+      padding-top: 16px;
+    }
+
+    .end-note { color: var(--muted); font-size: 11px; }
+
+    .dialog-tip { margin: 0 0 14px; color: var(--muted); font-size: 12px; line-height: 1.7; }
+    .dialog-create { display: flex; gap: 8px; margin-bottom: 12px; }
+
+    .admin-footer {
+      margin-top: auto;
+      padding: 22px 0 0;
+      color: rgba(255, 255, 255, .32);
+      font-size: 11px;
+      text-align: center;
+      letter-spacing: .02em;
+    }
+
+    /* ---- Element UI theme ---- */
+    .el-button { border-radius: 10px; font-weight: 600; transition: all .2s ease; }
+    .el-button--mini { padding: 6px 10px; font-size: 12px; }
+    .el-button--small { padding: 8px 13px; font-size: 12px; }
+
+    .el-button--primary {
+      border: 0;
+      background: linear-gradient(135deg, #159bff, #0077d4);
+      box-shadow: 0 7px 16px -9px rgba(11, 143, 240, .9);
+    }
+
+    .el-button--primary:hover,
+    .el-button--primary:focus {
+      border: 0;
+      background: linear-gradient(135deg, #2aa8ff, #0b86e6);
+    }
+
+    .el-button--default { color: #4f6078; border-color: #dfe7f0; background: #fff; }
+    .el-button--default:hover,
+    .el-button--default:focus { color: var(--accent-strong); border-color: #b9d8f5; background: #f7fbff; }
+    .el-button--danger.is-plain { color: #d9363e; border-color: #ffd6d8; background: #fff2f2; }
+    .el-button--danger.is-plain:hover { color: #c0272f; border-color: #ffc2c5; background: #ffe9e9; }
+
+    .el-input__inner,
+    .el-textarea__inner {
+      color: var(--ink);
+      border-color: #e2e9f2;
+      border-radius: 10px;
+      background: #fbfcfe;
+    }
+
+    .el-input__inner:focus,
+    .el-textarea__inner:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(11, 143, 240, .12);
+    }
+
+    .el-input--small .el-input__inner { height: 36px; line-height: 36px; }
+    .el-select .el-input__inner { border-radius: 10px; }
+
+    .el-select-dropdown,
+    .el-dropdown-menu {
+      border: 0;
+      border-radius: 12px;
+      box-shadow: 0 18px 40px -18px rgba(8, 20, 40, .35);
+    }
+
+    .el-select-dropdown__item { font-size: 12px; }
+    .el-select-dropdown__item.selected { color: var(--accent-strong); font-weight: 700; }
+
+    .record-table .el-table__header-wrapper th {
+      color: #6d7d93;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: .02em;
+      background: #f6f9fd;
+    }
+
+    .record-table .el-table__body-wrapper td { border-bottom: 1px solid #eff3f8; }
+    .record-table .el-table__row:hover > td { background: #f8fbff !important; }
+    .record-table .el-table__empty-block { min-height: 220px; }
+    .record-table::before { display: none; }
+
+    .el-tag { border-radius: 7px; font-weight: 700; }
+    .el-tag--mini { height: 22px; line-height: 20px; padding: 0 7px; }
+    .el-tag--light { border: 0; }
+
+    .el-popover { border: 0; border-radius: 12px; box-shadow: 0 18px 40px -18px rgba(8, 20, 40, .35); }
+    .el-message { top: 88px !important; border-radius: 12px; }
+
+    @media (max-width: 760px) {
+      .el-message { top: 80px !important; }
+    }
+
+    .category-dialog { overflow: hidden; border-radius: 20px; }
+    .category-dialog .el-dialog__header { padding: 22px 24px 2px; }
+    .category-dialog .el-dialog__title { color: var(--ink); font-size: 18px; font-weight: 800; }
+    .category-dialog .el-dialog__headerbtn { top: 21px; right: 18px; }
+    .category-dialog .el-dialog__body { padding: 14px 24px 24px; }
+
+    @media (max-width: 760px) {
+      .admin-page { padding: 18px 14px 22px; }
+      .brand-divider, .brand-sub { display: none; }
+      .brand-name { max-width: 150px; font-size: 14px; }
+      .top-actions { width: 100%; justify-content: flex-start; }
+      .top-link { padding: 7px 10px; }
+
+      .admin-hero { flex-direction: column; align-items: flex-start; gap: 18px; }
+      .hero-stats { width: 100%; }
+      .stat { flex: 1; min-width: 0; }
+
+      .panel { padding: 16px; border-radius: 20px; }
+      .panel-head { align-items: center; }
+      .toolbar { align-items: stretch; }
+      .search-input, .filter-select { width: 100%; }
+      .manage-btn { width: 100%; margin-left: 0; }
+
+      .table-wrap { margin: 0 -2px; }
+      .table-hint { display: block; }
+      .action-row { justify-content: flex-start; }
+
+      .category-dialog { width: calc(100% - 28px) !important; margin-top: 8vh !important; }
+      .category-dialog .el-dialog__header { padding: 18px 18px 0; }
+      .category-dialog .el-dialog__body { padding: 12px 18px 20px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition: none !important; animation: none !important; }
     }
   </style>
   <script src="https://js.sentry-cdn.com/219f636ac7bde5edab2c3e16885cb535.min.js" crossorigin="anonymous"></script>
 </head>
 
 <body>
-  <div id="app">
-    <el-container>
-      <el-header>
-        <div style="
-         margin: auto;
-         line-height: 60px;
-         font-size: xx-large;
-         position: relative;
-     ">Dashboard
+  <div id="app" class="admin-app">
+    <div class="admin-page">
+      <header class="admin-topbar">
+        <a class="brand" href="./index.html" aria-label="返回上传页">
+          <span class="mark">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <rect x="3" y="3" width="18" height="18" rx="5" stroke="currentColor" stroke-width="1.7" />
+              <path d="m7.5 16 3.1-3.6 2.2 2.2 1.7-2 2.9 3.4" stroke="currentColor" stroke-width="1.7"
+                stroke-linecap="round" stroke-linejoin="round" />
+              <circle cx="9" cy="9" r="1.3" fill="currentColor" />
+            </svg>
+          </span>
+          <span class="brand-name">Telegraph-Image</span>
+          <span class="brand-divider" aria-hidden="true"></span>
+          <span class="brand-sub">管理后台</span>
+        </a>
+        <nav class="top-actions" aria-label="后台导航">
+          <a class="top-link" href="./index.html">上传页</a>
+          <a class="top-link" href="./admin-imgtc.html">网格视图</a>
+          <a class="top-link" href="./admin-waterfall.html">瀑布流</a>
+          <el-button v-if="showLogoutButton" size="mini" class="logout-btn" @click="handleLogout()">退出登录</el-button>
+        </nav>
+      </header>
 
-
-          <span style="
-     position: absolute;
-     right: 0px;
-      ">
-            <a href="./admin-imgtc.html">
-              <el-button size="mini" type="warning">网格视图</el-button>
-            </a>
-            <a href="./admin-waterfall.html">
-              <el-button size="mini" type="primary">瀑布流</el-button>
-            </a>
-            <el-button v-if="showLogoutButton" size="mini" type="info" @click="handleLogout()">退出登录</el-button></span>
+      <section class="admin-hero">
+        <div>
+          <span class="eyebrow">CONTROL PANEL</span>
+          <h1>图片管理</h1>
+          <p>查看、分类与维护已上传的文件，分类会同步到公开上传页。</p>
         </div>
-      </el-header>
-      <el-main><el-row :gutter="12">
-          <el-col :span="24">
-            <el-card shadow="always">
-              记录总数量:
-              {{ Number }}
-            </el-card>
-          </el-col>
-          <!--<el-col :span="8">
-              <el-card shadow="hover">
-                <el-tooltip class="item" effect="dark" content="白名单数量" placement="top-start">
-                   
-                </el-tooltip>
-                白名单数量：{{ WhiteList }}
-              </el-card>
-            </el-col>
-            <el-col :span="8">
-              <el-card shadow="hover">
-                <el-tooltip class="item" effect="dark" content="黑名单数量" placement="top-start">
-                
-              </el-tooltip>
-              黑名单数量：{{ BlackList }}
-              </el-card>
-            </el-col>-->
-        </el-row>
-        <template>
-          <el-table :data="tableData.filter(data => !search || data.name.toLowerCase().includes(search.toLowerCase()))"
-            style="width: 100%">
-            <el-table-column label="name" prop="name">
-            </el-table-column>
-            <el-table-column label="preview" prop="preview" align="center">
-              <template slot-scope="scope">
-                <video v-if="scope.row.name.indexOf('.mp4')>0" style="width: 100%; height: 180px;" controls>
-                  <source :src="'/file/'+scope.row.name" type="video/mp4">
-                </video>
-                <el-image v-else style="width: 100%; height: 100%;" :src="'/file/'+scope.row.name" :zoom-rate="1.2"
-                  :preview-src-list="['/file/'+scope.row.name]" fit="cover" lazy />
+        <div class="hero-stats">
+          <div class="stat"><strong>{{ Number }}</strong><span>已加载记录</span></div>
+          <div class="stat"><strong>{{ categories.length }}</strong><span>分类</span></div>
+        </div>
+      </section>
 
+      <section class="panel">
+        <div class="panel-head">
+          <div>
+            <h2>文件记录</h2>
+            <p>搜索、筛选并管理文件的访问状态</p>
+          </div>
+          <span class="panel-count">{{ Number }} 条</span>
+        </div>
+
+        <div class="toolbar">
+          <el-input v-model="search" size="small" clearable placeholder="输入文件名前缀搜索"
+            prefix-icon="el-icon-search" class="search-input" @input="handleSearch"></el-input>
+          <el-select v-model="categoryFilter" size="small" class="filter-select" placeholder="全部分类">
+            <el-option label="全部分类" value=""></el-option>
+            <el-option label="未分类" value="__none__"></el-option>
+            <el-option v-for="category in categories" :key="category.id" :label="category.name"
+              :value="category.id"></el-option>
+          </el-select>
+          <el-button size="small" class="manage-btn" icon="el-icon-collection-tag"
+            @click="openCategoryDialog">管理分类</el-button>
+        </div>
+
+        <p class="table-hint">左右滑动表格可查看完整列</p>
+        <div class="table-wrap">
+          <el-table :data="visibleTableData" row-key="name" class="record-table" empty-text="暂无记录">
+            <el-table-column label="文件" prop="name" min-width="230">
+              <template slot-scope="scope">
+                <div class="file-name" :title="scope.row.name">{{ scope.row.name }}</div>
+                <div class="file-sub">
+                  {{ formatSize(meta(scope.row).fileSize) || '未知大小' }}
+                  <span v-if="providerLabel(scope.row)"> · {{ providerLabel(scope.row) }}</span>
+                </div>
               </template>
             </el-table-column>
-            <el-table-column label="data" prop="data">
+
+            <el-table-column label="预览" width="116" align="center">
               <template slot-scope="scope">
-                <el-popover trigger="hover" placement="top">
-                  <p>{{ scope.row.metadata }}</p>
-                  <div slot="reference" class="name-wrapper">
-                    <el-tag size="medium">{{ scope.row.metadata }}</el-tag>
-                  </div>
+                <div class="thumb">
+                  <video v-if="isVideo(scope.row.name)" class="thumb-video" controls preload="metadata">
+                    <source :src="'/file/'+scope.row.name">
+                  </video>
+                  <el-image v-else class="thumb-img" :src="'/file/'+scope.row.name"
+                    :preview-src-list="['/file/'+scope.row.name]" fit="cover" lazy></el-image>
+                </div>
+              </template>
+            </el-table-column>
+
+            <el-table-column label="状态" min-width="180">
+              <template slot-scope="scope">
+                <div class="status-tags">
+                  <el-tag v-if="isBlocked(scope.row)" type="danger" size="mini">黑名单</el-tag>
+                  <el-tag v-else-if="isWhite(scope.row)" type="success" size="mini">白名单</el-tag>
+                  <el-tag v-else type="info" size="mini">正常</el-tag>
+                  <el-tag v-if="isAdult(scope.row)" type="danger" size="mini" effect="plain">NSFW</el-tag>
+                  <el-tag v-if="isLiked(scope.row)" type="warning" size="mini" effect="plain">已收藏</el-tag>
+                </div>
+                <el-popover trigger="hover" placement="top" width="360" append-to-body>
+                  <pre class="meta-json">{{ prettyMetadata(scope.row) }}</pre>
+                  <span slot="reference" class="meta-link">查看详情</span>
                 </el-popover>
               </template>
             </el-table-column>
-            <el-table-column align="right">
-              <template slot="header" slot-scope="scope">
-                <el-input v-model="search" @input="handleSearch" size="mini" placeholder="输入关键字搜索" />
-              </template>
+
+            <el-table-column label="分类" width="160">
               <template slot-scope="scope">
-                <el-button size="mini" type="primary" @click="handleCopy(scope.$index,scope.row.name)">复制地址</el-button>
-                <el-button size="mini" type="primary" @click="handleWhite(scope.$index,scope.row.name)">白名单</el-button>
-                <el-button size="mini" type="info" @click="handleBlock(scope.$index,scope.row.name)">黑名单</el-button>
-                <el-button size="mini" type="danger" @click="handleDelete(scope.$index,scope.row.name)">删除记录</el-button>
+                <el-select :value="displayCategoryId(scope.row)" size="mini" style="width:100%"
+                  @change="handleCategoryChange(scope.row.name, $event)">
+                  <el-option label="未分类" value=""></el-option>
+                  <el-option v-for="category in categories" :key="category.id" :label="category.name"
+                    :value="category.id"></el-option>
+                </el-select>
               </template>
             </el-table-column>
-            </el-table>
-            <el-button v-if="nextCursor" style="margin-top:16px" @click="loadMore">加载更多</el-button>
-          </template>
-        </el-main>
-    </el-container>
+
+            <el-table-column label="操作" width="300" align="right">
+              <template slot-scope="scope">
+                <div class="action-row">
+                  <el-button size="mini" type="primary" @click="handleCopy(scope.row.name)">复制地址</el-button>
+                  <el-button size="mini" @click="handleWhite(scope.row.name)">白名单</el-button>
+                  <el-button size="mini" @click="handleBlock(scope.row.name)">黑名单</el-button>
+                  <el-button size="mini" type="danger" plain @click="handleDelete(scope.row.name)">删除</el-button>
+                </div>
+              </template>
+            </el-table-column>
+          </el-table>
+        </div>
+
+        <div class="table-foot">
+          <el-button v-if="nextCursor" size="small" @click="loadMore">加载更多</el-button>
+          <span v-else-if="tableData.length" class="end-note">已加载全部记录</span>
+        </div>
+      </section>
+
+      <el-dialog title="分类管理" :visible.sync="categoryDialogVisible" width="480px" custom-class="category-dialog"
+        :close-on-click-modal="false">
+        <p class="dialog-tip">分类会显示在公开上传页的下拉框中。删除分类不会删除文件，已使用该分类的文件将显示为未分类。</p>
+        <div class="dialog-create">
+          <el-input v-model="newCategoryName" size="small" placeholder="新分类名称" maxlength="40"
+            @keyup.enter.native="createCategory"></el-input>
+          <el-button size="small" type="primary" @click="createCategory">添加</el-button>
+        </div>
+        <el-table :data="categories" size="mini" empty-text="还没有分类">
+          <el-table-column label="名称">
+            <template slot-scope="scope">
+              <el-input v-if="scope.row.editing" v-model="scope.row.editName" size="mini" maxlength="40"
+                @keyup.enter.native="saveRename(scope.row)" @keyup.esc.native="cancelRename(scope.row)"></el-input>
+              <span v-else>{{ scope.row.name }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column label="操作" width="150" align="right">
+            <template slot-scope="scope">
+              <template v-if="scope.row.editing">
+                <el-button size="mini" type="primary" @click="saveRename(scope.row)">保存</el-button>
+                <el-button size="mini" @click="cancelRename(scope.row)">取消</el-button>
+              </template>
+              <template v-else>
+                <el-button size="mini" @click="startRename(scope.row)">重命名</el-button>
+                <el-button size="mini" type="danger" plain @click="deleteCategory(scope.row)">删除</el-button>
+              </template>
+            </template>
+          </el-table-column>
+        </el-table>
+      </el-dialog>
+
+      <footer class="admin-footer">Telegraph-Image · 管理后台</footer>
+    </div>
   </div>
 </body>
 <!-- import Vue before Element -->
@@ -139,10 +643,23 @@
       },
       search: '',
       password: '123456',
-      searchTimer: null
+      searchTimer: null,
+      categories: [],
+      categoryFilter: '',
+      categoryDialogVisible: false,
+      newCategoryName: ''
+    },
+    computed: {
+      visibleTableData() {
+        if (!this.categoryFilter) {
+          return this.tableData;
+        }
+        const target = this.categoryFilter === '__none__' ? '' : this.categoryFilter;
+        return this.tableData.filter(row => this.displayCategoryId(row) === target);
+      }
     },
     methods: {
-      handleBlock(index, key) {
+      handleBlock(key) {
         console.log(key);
         if (confirm("确认加入黑名单吗?")) {
           console.log("Yes")
@@ -153,11 +670,13 @@
             credentials: 'include'
           };
 
-          fetch("./api/manage/block/" + key, requestOptions)
-            .then(response => response.text())
+          fetch("./api/manage/block/" + encodeURIComponent(key), requestOptions)
+            .then(response => {
+              if (!response.ok) throw new Error('HTTP ' + response.status);
+              return response.json();
+            })
             .then(result => {
-              console.log(result);
-              this.tableData[index].metadata = result;
+              this.applyMetadata(key, result);
             })
             .catch(error => { alert("An error occurred while synchronizing data with the server, please check the network connection"); console.log('error', error) });
 
@@ -165,7 +684,18 @@
           console.log("No")
         }
       },
-      handleDelete(index, key) {
+      applyMetadata(key, result) {
+        const row = this.tableData.find(item => item.name === key);
+        if (!row) {
+          return;
+        }
+        try {
+          this.$set(row, 'metadata', JSON.parse(result));
+        } catch (error) {
+          this.$set(row, 'metadata', result);
+        }
+      },
+      handleDelete(key) {
         console.log(key);
         if (confirm("确认从后台列表删除该记录吗？这不会删除源文件；如需禁止访问请加入黑名单。")) {
           console.log("Yes")
@@ -176,16 +706,22 @@
             credentials: 'include'
           };
 
-          fetch("./api/manage/delete/" + key, requestOptions)
-            .then(response => response.text())
-            .then(result => { console.log(result); this.tableData.remove(index); })
+          fetch("./api/manage/delete/" + encodeURIComponent(key), requestOptions)
+            .then(response => {
+              if (!response.ok) throw new Error('HTTP ' + response.status);
+              return response.text();
+            })
+            .then(() => {
+              this.tableData = this.tableData.filter(item => item.name !== key);
+              this.Number = this.tableData.length;
+            })
             .catch(error => { alert("An error occurred while synchronizing data with the server, please check the network connection"); console.log('error', error) });
 
         } else {
           console.log("No")
         }
       },
-      handleWhite(index, key) {
+      handleWhite(key) {
         console.log(key);
         if (confirm("确认加入白名单吗?")) {
           console.log("Yes")
@@ -195,9 +731,12 @@
             //include authorization credientials
             credentials: 'include'
           };
-          fetch("./api/manage/white/" + key, requestOptions)
-            .then(response => response.text())
-            .then(result => { console.log(result); this.tableData[index].metadata = result; })
+          fetch("./api/manage/white/" + encodeURIComponent(key), requestOptions)
+            .then(response => {
+              if (!response.ok) throw new Error('HTTP ' + response.status);
+              return response.json();
+            })
+            .then(result => { this.applyMetadata(key, result); })
             .catch(error => { alert("An error occurred while synchronizing data with the server, please check the network connection"); console.log('error', error) });
 
         } else {
@@ -208,33 +747,37 @@
       handleLogout() {
         window.location.href = "./api/manage/logout";
       },
-      handleCopy(index, key) {
-        const row = this.tableData.find(item => item.name === key);
-        const shortId = row && row.metadata && row.metadata.shortId;
-        const text = `${document.location.origin}/file/${shortId || key}`;
-        if (navigator.clipboard) {
-          // clipboard api 复制
-          navigator.clipboard.writeText(text);
-        } else {
+      copyToClipboard(text) {
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          return navigator.clipboard.writeText(text);
+        }
+        return new Promise((resolve, reject) => {
           const textarea = document.createElement('textarea');
-          document.body.appendChild(textarea);
-          // 隐藏此输入框
           textarea.style.position = 'fixed';
           textarea.style.clip = 'rect(0 0 0 0)';
           textarea.style.top = '10px';
-          // 赋值
           textarea.value = text;
-          // 选中
+          document.body.appendChild(textarea);
           textarea.select();
-          // 复制
-          document.execCommand('copy', true);
-          // 移除输入框
-          document.body.removeChild(textarea);
-        }
-        this.$message({
-          message: '复制文件链接成功~',
-          type: 'success'
+          let ok = false;
+          try {
+            ok = document.execCommand('copy');
+          } finally {
+            document.body.removeChild(textarea);
+          }
+          ok ? resolve() : reject(new Error('copy failed'));
         });
+      },
+      handleCopy(key) {
+        const row = this.tableData.find(item => item.name === key);
+        const shortId = row && row.metadata && row.metadata.shortId;
+        const prettyPath = row && row.metadata && row.metadata.prettyPath;
+        const text = prettyPath
+          ? `${document.location.origin}/${prettyPath}`
+          : `${document.location.origin}/file/${encodeURIComponent(shortId || key)}`;
+        this.copyToClipboard(text)
+          .then(() => this.$message({ message: '复制文件链接成功~', type: 'success' }))
+          .catch(() => this.$message({ message: '复制失败，请手动复制：' + text, type: 'error' }));
       },
       handleSearch() {
         clearTimeout(this.searchTimer);
@@ -246,7 +789,10 @@
             ? `./api/manage/list?limit=100&prefix=${encodeURIComponent(this.search)}`
             : `./api/manage/list?limit=100`;
           fetch(base, opts)
-            .then(r => r.json())
+            .then(r => {
+              if (!r.ok) throw new Error('HTTP ' + r.status);
+              return r.json();
+            })
             .then(result => {
               this.tableData = result.keys || [];
               this.nextCursor = result.list_complete ? null : result.cursor;
@@ -265,17 +811,189 @@
           : base;
 
         fetch(url, opts)
-          .then(r => r.json())
+          .then(r => {
+            if (!r.ok) throw new Error('HTTP ' + r.status);
+            return r.json();
+          })
           .then(result => {
-            this.tableData = this.tableData.concat(result.keys || []);
+            const known = new Set(this.tableData.map(item => item.name));
+            const rows = (result.keys || []).filter(item => !known.has(item.name));
+            this.tableData = this.tableData.concat(rows);
             this.nextCursor = result.list_complete ? null : result.cursor;
             this.Number = this.tableData.length;
           })
           .catch(() => alert("同步失败，请检查网络"));
       },
+      displayCategoryId(row) {
+        const id = (row.metadata && row.metadata.categoryId) || '';
+        if (!id) {
+          return '';
+        }
+        return this.categories.some(category => category.id === id) ? id : '';
+      },
+      loadCategories() {
+        return fetch('./api/manage/categories', { method: 'GET', credentials: 'include' })
+          .then(response => response.ok ? response.json() : Promise.reject(new Error('HTTP ' + response.status)))
+          .then(result => {
+            this.categories = Array.isArray(result.categories) ? result.categories : [];
+          })
+          .catch(error => { console.error('Failed to load categories:', error); });
+      },
+      categoryAction(payload) {
+        return fetch('./api/manage/categories', {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        }).then(response => response.json().catch(() => ({})).then(result => {
+          if (!response.ok) {
+            throw new Error(result.error || ('HTTP ' + response.status));
+          }
+          if (Array.isArray(result.categories)) {
+            this.categories = result.categories;
+          }
+          return result;
+        }));
+      },
+      openCategoryDialog() {
+        this.categoryDialogVisible = true;
+        this.loadCategories();
+      },
+      createCategory() {
+        const name = (this.newCategoryName || '').trim();
+        if (!name) {
+          this.$message.error('请输入分类名称');
+          return;
+        }
+        this.categoryAction({ action: 'create', name })
+          .then(() => {
+            this.newCategoryName = '';
+            this.$message.success('分类已创建');
+          })
+          .catch(error => this.$message.error('创建分类失败：' + error.message));
+      },
+      startRename(row) {
+        this.$set(row, 'editing', true);
+        this.$set(row, 'editName', row.name);
+      },
+      cancelRename(row) {
+        this.$set(row, 'editing', false);
+      },
+      saveRename(row) {
+        const name = (row.editName || '').trim();
+        if (!name) {
+          this.$message.error('分类名称不能为空');
+          return;
+        }
+        this.categoryAction({ action: 'rename', id: row.id, name })
+          .then(() => {
+            this.$set(row, 'editing', false);
+            this.$message.success('分类已重命名');
+          })
+          .catch(error => this.$message.error('重命名失败：' + error.message));
+      },
+      deleteCategory(row) {
+        if (!confirm(`确认删除分类「${row.name}」？已使用该分类的文件会显示为未分类。`)) {
+          return;
+        }
+        this.categoryAction({ action: 'delete', id: row.id })
+          .then(() => {
+            if (this.categoryFilter === row.id) {
+              this.categoryFilter = '';
+            }
+            this.$message.success('分类已删除');
+          })
+          .catch(error => this.$message.error('删除分类失败：' + error.message));
+      },
+      handleCategoryChange(key, categoryId) {
+        const row = this.tableData.find(item => item.name === key);
+        if (!row) {
+          return;
+        }
+        fetch('./api/manage/category/' + encodeURIComponent(key), {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ categoryId: categoryId })
+        }).then(response => response.json().catch(() => ({})).then(result => {
+          if (!response.ok) {
+            throw new Error(result.error || ('HTTP ' + response.status));
+          }
+          return result;
+        })).then(metadata => {
+          this.$set(row, 'metadata', metadata);
+          this.$message.success('分类已更新');
+        }).catch(error => {
+          this.$message.error('更新分类失败：' + error.message);
+          this.$forceUpdate();
+        });
+      },
+      meta(row) {
+        let value = row && row.metadata;
+        if (!value) {
+          return {};
+        }
+        if (typeof value === 'string') {
+          try {
+            value = JSON.parse(value);
+          } catch (error) {
+            return {};
+          }
+        }
+        return value && typeof value === 'object' ? value : {};
+      },
+      prettyMetadata(row) {
+        try {
+          return JSON.stringify(this.meta(row), null, 2);
+        } catch (error) {
+          return '{}';
+        }
+      },
+      isBlocked(row) {
+        const metadata = this.meta(row);
+        return metadata.ListType === 'Block' || metadata.Label === 'adult';
+      },
+      isWhite(row) {
+        return this.meta(row).ListType === 'White';
+      },
+      isAdult(row) {
+        return this.meta(row).Label === 'adult';
+      },
+      isLiked(row) {
+        return Boolean(this.meta(row).liked);
+      },
+      isVideo(name) {
+        return /\.(mp4|webm|mov|m4v)$/i.test(name || '');
+      },
+      formatSize(bytes) {
+        const size = Number(bytes);
+        if (!Number.isFinite(size) || size <= 0) {
+          return '';
+        }
+        const units = ['B', 'KB', 'MB', 'GB'];
+        let value = size;
+        let index = 0;
+        while (value >= 1024 && index < units.length - 1) {
+          value /= 1024;
+          index += 1;
+        }
+        return (index === 0 ? value : value.toFixed(value >= 10 ? 0 : 1)) + ' ' + units[index];
+      },
+      providerLabel(row) {
+        const provider = this.meta(row).provider;
+        if (provider === 'r2') {
+          return 'R2';
+        }
+        if (provider === 'telegram') {
+          return 'Telegram';
+        }
+        return '';
+      },
     },
 
     mounted() {
+      this.loadCategories();
+
       //check if the user is logged in
       //read the basic auth credientials from the browser
       var requestOptions = {

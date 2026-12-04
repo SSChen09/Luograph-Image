@@ -85,6 +85,23 @@ describe('manage API functions', function () {
     assert.strictEqual(img_url.snapshot('short:AbC123'), undefined);
   });
 
+  it('removes the pretty category link mapping when deleting a record', async function () {
+    const { onRequest } = await import('../functions/api/manage/delete/[id].js');
+    const img_url = createMockKV({
+      'cat.png': { ...baseMetadata, prettyPath: 'bilibili/cat.png' },
+      'path:bilibili/cat.png': { value: 'cat.png', metadata: { target: 'cat.png' } },
+    });
+
+    const res = await onRequest(makeContext({
+      env: { img_url },
+      params: { id: 'cat.png' },
+    }));
+
+    assert.strictEqual(res.status, 200);
+    assert.strictEqual(img_url.snapshot('cat.png'), undefined);
+    assert.strictEqual(img_url.snapshot('path:bilibili/cat.png'), undefined);
+  });
+
   it('hides internal bookkeeping keys from list results', async function () {
     const { onRequest } = await import('../functions/api/manage/list.js');
     const img_url = createMockKV({
@@ -137,6 +154,21 @@ describe('manage API functions', function () {
       fileName: 'kitten.png',
     });
     assert.strictEqual(img_url.snapshot('cat.png').metadata.fileName, 'kitten.png');
+  });
+
+  it('falls back to the record id when newName is absent', async function () {
+    const { onRequest } = await import('../functions/api/manage/editName/[id].js');
+    const img_url = createMockKV({ 'cat.png': baseMetadata });
+
+    const res = await onRequest(makeContext({
+      request: new Request('https://example.com/api/manage/editName/cat.png'),
+      env: { img_url },
+      params: { id: 'cat.png' },
+    }));
+
+    assert.strictEqual(res.status, 200);
+    assert.strictEqual(JSON.parse(await res.text()).fileName, 'cat.png');
+    assert.strictEqual(img_url.snapshot('cat.png').metadata.fileName, 'cat.png');
   });
 
   it('returns 404 when toggling liked on a missing record', async function () {
@@ -209,6 +241,20 @@ describe('manage API authentication middleware', function () {
 
     assert.strictEqual(res.status, 200);
     assert.strictEqual(await res.text(), 'ok');
+  });
+
+  it('rejects malformed basic credentials with 400 instead of crashing', async function () {
+    const authentication = await getAuthentication();
+    const img_url = createMockKV();
+
+    const res = await authentication(makeContext({
+      env: { img_url, BASIC_USER: 'admin', BASIC_PASS: 'secret' },
+      request: new Request('https://example.com/api/manage/list', {
+        headers: { Authorization: 'Basic !!!!' },
+      }),
+    }));
+
+    assert.strictEqual(res.status, 400);
   });
 
   it('returns the dashboard disabled message when KV is not bound', async function () {

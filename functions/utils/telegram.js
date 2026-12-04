@@ -28,10 +28,13 @@ export function getUploadTarget(file) {
   return { endpoint: 'sendDocument', field: 'document' };
 }
 
-export function createTelegramFormData(chatId, field, file) {
+export function createTelegramFormData(chatId, field, file, caption) {
   const formData = new FormData();
   formData.append('chat_id', chatId);
   formData.append(field, file);
+  if (caption) {
+    formData.append('caption', caption);
+  }
   return formData;
 }
 
@@ -67,6 +70,10 @@ export async function sendToTelegram(formData, apiEndpoint, env, retryCount = 0)
       const newFormData = new FormData();
       newFormData.append('chat_id', formData.get('chat_id'));
       newFormData.append('document', formData.get('photo'));
+      const caption = formData.get('caption');
+      if (caption) {
+        newFormData.append('caption', caption);
+      }
       return await sendToTelegram(newFormData, 'sendDocument', env, retryCount + 1);
     }
 
@@ -97,6 +104,35 @@ async function parseTelegramResponse(response) {
 function formatTelegramError(apiEndpoint, response, responseData) {
   const details = responseData?.description || responseData?.error_code || 'Upload to Telegram failed';
   return `Telegram ${apiEndpoint} failed: ${response.status} ${details}`;
+}
+
+export async function editTelegramCaption(env, { chatId, messageId, caption }) {
+  if (!env.TG_Bot_Token || !chatId || !messageId || !caption) {
+    return false;
+  }
+
+  try {
+    const body = new URLSearchParams();
+    body.set('chat_id', String(chatId));
+    body.set('message_id', String(messageId));
+    body.set('caption', caption);
+
+    const response = await fetch(`https://api.telegram.org/bot${env.TG_Bot_Token}/editMessageCaption`, {
+      method: 'POST',
+      body,
+    });
+
+    if (!response.ok) {
+      const details = await response.text().catch(() => '');
+      console.error(`Telegram editMessageCaption failed: ${response.status} ${details}`);
+      return false;
+    }
+
+    return true;
+  } catch (error) {
+    console.error('Telegram editMessageCaption error:', error.message);
+    return false;
+  }
 }
 
 export async function getTelegramFilePath(env, fileId) {

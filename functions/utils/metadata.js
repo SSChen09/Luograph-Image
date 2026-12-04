@@ -17,6 +17,8 @@ export function createDefaultMetadata(id, overrides = {}) {
     liked: false,
     fileName: id,
     fileSize: 0,
+    categoryId: '',
+    remark: '',
     ...overrides,
   };
 }
@@ -29,8 +31,13 @@ export function normalizeMetadata(metadata, id) {
     liked: metadata.liked !== undefined ? metadata.liked : false,
     fileName: metadata.fileName || id,
     fileSize: metadata.fileSize || 0,
+    categoryId: metadata.categoryId || '',
+    remark: metadata.remark || '',
     ...(metadata.provider ? { provider: metadata.provider } : {}),
     ...(metadata.shortId ? { shortId: metadata.shortId } : {}),
+    ...(metadata.prettyPath ? { prettyPath: metadata.prettyPath } : {}),
+    ...(metadata.telegramMessageId ? { telegramMessageId: metadata.telegramMessageId } : {}),
+    ...(metadata.telegramChatId ? { telegramChatId: metadata.telegramChatId } : {}),
   };
 }
 

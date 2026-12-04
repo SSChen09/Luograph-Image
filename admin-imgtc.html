@@ -1,13 +1,14 @@
 <!DOCTYPE html>
-<html lang="zh">
+<html lang="zh-CN">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ImgTC | Admin</title>
+  <title>Telegraph-Image | 网格视图</title>
   <!-- Import CSS -->
   <link rel="stylesheet" href="./admin-imgtc.css">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/element-ui@2.15.3/lib/theme-chalk/index.css">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free/css/all.min.css">
+  <link rel="stylesheet" href="./admin-imgtc-theme.css">
   <script src="https://js.sentry-cdn.com/219f636ac7bde5edab2c3e16885cb535.min.js" crossorigin="anonymous"></script>
 </head>
 <body>
@@ -15,7 +16,19 @@
     <el-container>
       <el-header>
         <div class="header-content">
-          <span class="title" @click="refreshDashboard">Dashboard</span>
+          <a class="brand" href="./index.html" aria-label="返回上传页">
+            <span class="brand-mark">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <rect x="3" y="3" width="18" height="18" rx="5" stroke="currentColor" stroke-width="1.7" />
+                <path d="m7.5 16 3.1-3.6 2.2 2.2 1.7-2 2.9 3.4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+                <circle cx="9" cy="9" r="1.3" fill="currentColor" />
+              </svg>
+            </span>
+            <span class="brand-name">Telegraph-Image</span>
+          </a>
+          <span class="brand-divider" aria-hidden="true"></span>
+          <span class="title" @click="refreshDashboard">网格视图</span>
+          <a class="back-link" href="./admin.html" aria-label="返回图片管理">图片管理</a>
           <div class="search-card"><el-input v-model="search" size="mini" placeholder="输入关键字搜索"></el-input></div>
           <el-tooltip content="批量上传" placement="bottom">
             <span class="stats" @click="handleUpload"><i class="fas fa-upload upload-icon"></i><span class="stats-text">记录数: </span>{{ Number }}</span>
@@ -94,8 +107,16 @@
         </div>
       </el-header>
       <el-main class="main-container">
+        <div class="grid-head">
+          <div>
+            <div class="eyebrow">GRID VIEW</div>
+            <h1>文件网格</h1>
+            <p>按类型浏览与批量维护已上传的文件。</p>
+          </div>
+          <div class="grid-count"><strong>{{ Number }}</strong> 个文件</div>
+        </div>
         <div class="content">
-          <template v-for="(item, index) in paginatedTableData" :key="index">
+          <template v-for="(item, index) in paginatedTableData" :key="item.name">
             <!-- 图片 -->
             <template v-if="fileType === 'image'">
               <el-card class="image-card">
@@ -411,15 +432,26 @@
             this.sortOption === 'sizeDesc' ? data.sort((a, b) => b.metadata.fileSize - a.metadata.fileSize) :
             data.sort((a, b) => b.metadata.TimeStamp - a.metadata.TimeStamp);
       },
+      escapeHtml(value) {
+        return String(value == null ? '' : value).replace(/[&<>"']/g, char => ({
+          '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[char]));
+      },
       formattedFileDetails(item) {
         const metadata = item.metadata;
         const timestamp = new Date(metadata.TimeStamp).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' });
+        let metadataText = '';
+        try {
+          metadataText = JSON.stringify(metadata);
+        } catch (error) {
+          metadataText = String(metadata);
+        }
         return `
           <div style="text-align: left; padding: 5px;">
-            <div><strong>ID：</strong>${item.name}</div>
-            <div><strong>文件名：</strong>${metadata.fileName || item.name}</div>
-            <div><strong>上传时间：</strong>${timestamp}</div>
-            <div><strong>元数据：</strong>${JSON.stringify(metadata)}</div>
+            <div><strong>ID：</strong>${this.escapeHtml(item.name)}</div>
+            <div><strong>文件名：</strong>${this.escapeHtml(metadata.fileName || item.name)}</div>
+            <div><strong>上传时间：</strong>${this.escapeHtml(timestamp)}</div>
+            <div><strong>元数据：</strong>${this.escapeHtml(metadataText)}</div>
           </div>
         `;
       },
@@ -587,31 +619,54 @@
           cancelButtonText: '取消',
           type: 'warning'
         }).then(() => {
-          fetch(`./api/manage/delete/${key}`, { method: 'GET', credentials: 'include' })
-            .then(response => response.ok ? this.tableData.splice(index, 1) : Promise.reject())
-            .then(() => {
+          fetch(`./api/manage/delete/${encodeURIComponent(key)}`, { method: 'GET', credentials: 'include' })
+            .then(response => {
+              if (!response.ok) throw new Error('HTTP ' + response.status);
+              const fileIndex = this.tableData.findIndex(file => file.name === key);
+              if (fileIndex !== -1) this.tableData.splice(fileIndex, 1);
               this.updateStats();
+              this.$nextTick(() => {
+                if (this.currentPage > 1 && this.paginatedTableData.length === 0) {
+                  this.currentPage -= 1;
+                }
+              });
               this.$message.success('记录删除成功！');
             })
             .catch(() => this.$message.error('删除失败，请检查网络连接'));
         }).catch(() => this.$message.info('已取消删除'));
       },
       copyToClipboardFallback(text) {
-        const textarea = document.createElement('textarea');
-        document.body.appendChild(textarea);
-        textarea.style.position = 'fixed';
-        textarea.style.clip = 'rect(0 0 0 0)';
-        textarea.style.top = '10px';
-        textarea.value = text;
-        textarea.select();
-        document.execCommand('copy');
-        document.body.removeChild(textarea);
+        return new Promise((resolve, reject) => {
+          const textarea = document.createElement('textarea');
+          textarea.style.position = 'fixed';
+          textarea.style.clip = 'rect(0 0 0 0)';
+          textarea.style.top = '10px';
+          textarea.value = text;
+          document.body.appendChild(textarea);
+          textarea.select();
+          let ok = false;
+          try {
+            ok = document.execCommand('copy');
+          } finally {
+            document.body.removeChild(textarea);
+          }
+          ok ? resolve() : reject(new Error('execCommand copy failed'));
+        });
+      },
+      copyText(text) {
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          return navigator.clipboard.writeText(text);
+        }
+        return this.copyToClipboardFallback(text);
       },
       handleCopy(index, key) {
         const row = this.tableData.find(item => item.name === key);
         const shortId = row && row.metadata && row.metadata.shortId;
-        const link = `${this.baseURL}/file/${shortId || key}`;
-        (navigator.clipboard?.writeText(link) || this.copyToClipboardFallback(link))
+        const prettyPath = row && row.metadata && row.metadata.prettyPath;
+        const link = prettyPath
+          ? `${this.baseURL}/${prettyPath}`
+          : `${this.baseURL}/file/${encodeURIComponent(shortId || key)}`;
+        this.copyText(link)
           .then(() => this.$message.success('复制文件链接成功~'))
           .catch(() => this.$message.error('自动复制失败，请手动复制链接：' + link));
       },
@@ -626,7 +681,7 @@
           cancelButtonText: '取消',
           type: 'warning'
         }).then(() => {
-          const promises = this.selectedFiles.map(file => fetch(`./api/manage/delete/${file.name}`, { method: 'GET', credentials: 'include' }));
+          const promises = this.selectedFiles.map(file => fetch(`./api/manage/delete/${encodeURIComponent(file.name)}`, { method: 'GET', credentials: 'include' }));
 
           Promise.all(promises)
             .then(results => {
@@ -640,22 +695,33 @@
               });
               this.selectedFiles = [];
               this.updateStats();
+              this.$nextTick(() => {
+                if (this.currentPage > 1 && this.paginatedTableData.length === 0) {
+                  this.currentPage -= 1;
+                }
+              });
               this.$message.success('批量删除记录成功!');
             })
             .catch(() => this.$message.error('批量删除失败，请检查网络连接'));
         }).catch(() => this.$message.info('已取消批量删除'));
       },
       handleBatchCopy() {  // 批量复制链接
-        const links = this.selectedFiles.map(file => `${document.location.origin}/file/${(file.metadata && file.metadata.shortId) || file.name}`).join('\n');
-        (navigator.clipboard?.writeText(links) || this.copyToClipboardFallback(links))
-          .then(() => this.$message.success('批量复制链接成功~'));
+        const links = this.selectedFiles.map(file => {
+          const prettyPath = file.metadata && file.metadata.prettyPath;
+          return prettyPath
+            ? `${document.location.origin}/${prettyPath}`
+            : `${document.location.origin}/file/${encodeURIComponent((file.metadata && file.metadata.shortId) || file.name)}`;
+        }).join('\n');
+        this.copyText(links)
+          .then(() => this.$message.success('批量复制链接成功~'))
+          .catch(() => this.$message.error('自动复制失败，请手动复制链接'));
       },
       handleBatchDownload() {  // 批量下载
         this.$message.info(`正在下载 ${this.selectedFiles.length} 个文件`, { duration: 1000 });
         this.selectedFiles.forEach((file, index) => {
           setTimeout(() => {
             const link = document.createElement('a');
-            link.href = `/file/${file.name}`;
+            link.href = `/file/${encodeURIComponent(file.name)}`;
             link.download = file.metadata.fileName || file.name;
             link.click();
           }, index * 800);
@@ -670,7 +736,7 @@
           cancelButtonText: '取消',
           type: 'warning'
         }).then(() => {
-          const promises = this.selectedFiles.map(file => fetch(`./api/manage/${type.toLowerCase()}/${file.name}`, { method: 'GET', credentials: 'include' }));
+          const promises = this.selectedFiles.map(file => fetch(`./api/manage/${type.toLowerCase()}/${encodeURIComponent(file.name)}`, { method: 'GET', credentials: 'include' }));
 
           Promise.all(promises)
             .then(responses => {
@@ -721,16 +787,15 @@
 
         let brokenCount = 0;
         const promises = this.tableData.map((item, index) => {
-          const fileIndex = this.tableData.findIndex(item => item.name === this.selectedFiles[index].name);
           return new Promise((resolve) => {
-            fetch(`${this.baseURL}/file/${item.name}`, {
+            fetch(`${this.baseURL}/file/${encodeURIComponent(item.name)}`, {
               method: 'HEAD',
               cache: 'no-cache'  // 避免缓存影响检测结果
             })
               .then(response => {
                 if (!response.ok) {
                   brokenCount++;
-                  this.tableData[fileIndex].selected = true;
+                  this.tableData[index].selected = true;
                   resolve({ index, status: 'error' });
                 } else {
                   resolve({ index, status: 'success' });
@@ -738,7 +803,7 @@
               })
               .catch(() => {
                 brokenCount++;
-                this.tableData[fileIndex].selected = true;
+                this.tableData[index].selected = true;
                 resolve({ index, status: 'error' });
               });
           });
@@ -847,14 +912,17 @@
             return true;
           }
         }).then(({ value }) => {
-          fetch(`./api/manage/editName/${item.name}?newName=${encodeURIComponent(value)}`, {
+          fetch(`./api/manage/editName/${encodeURIComponent(item.name)}?newName=${encodeURIComponent(value)}`, {
             method: 'GET',
             credentials: 'include'
           })
-          .then(response => response.json())
+          .then(response => {
+            if (!response.ok) throw new Error('HTTP ' + response.status);
+            return response.json();
+          })
           .then(result => {
             if (result.success) {
-              item.metadata.fileName = value;
+              this.$set(item.metadata, 'fileName', result.fileName || value);
               this.$message.success('文件名修改成功');
             } else {
               this.$message.error('文件名修改失败');

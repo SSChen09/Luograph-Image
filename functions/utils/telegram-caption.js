@@ -1,0 +1,53 @@
+// Caption shared by Telegram uploads and by the dashboard when a category is
+// assigned later. Telegram caps captions at 1024 characters.
+import { normalizeRemark } from './remark.js';
+
+const MAX_CAPTION_LENGTH = 1024;
+export const UNCATEGORIZED_LABEL = '未分类';
+
+export function formatTelegramTimestamp(timestamp = Date.now()) {
+    const date = new Date(timestamp);
+    if (Number.isNaN(date.getTime())) {
+        return '';
+    }
+
+    // UTC is used so the caption is identical no matter which Cloudflare edge
+    // region handled the upload; the dashboard shows local time separately.
+    return date.toISOString().replace('T', ' ').slice(0, 19) + ' UTC';
+}
+
+export function categoryHashtag(name) {
+    const cleaned = String(name == null ? '' : name)
+        .trim()
+        .replace(/^#+/, '')
+        .replace(/\s+/g, '_')
+        .replace(/[^\p{L}\p{N}_-]/gu, '')
+        .replace(/^[_-]+|[_-]+$/g, '');
+
+    return `#${cleaned || UNCATEGORIZED_LABEL}`;
+}
+
+export function buildCaption({ timestamp = Date.now(), categoryName = '', fileName = '', remark = '' } = {}) {
+    const note = normalizeRemark(remark);
+    const lines = [
+        `🕒 ${formatTelegramTimestamp(timestamp)}`,
+        `🏷 ${categoryHashtag(categoryName)}`,
+    ];
+
+    if (note) {
+        lines.push(`📝 ${note}`);
+    }
+
+    lines.push(`📄 ${String(fileName == null ? '' : fileName)}`);
+
+    return truncate(lines.join('\n'), MAX_CAPTION_LENGTH);
+}
+
+function truncate(text, maxLength) {
+    const characters = Array.from(text);
+    if (characters.length <= maxLength) {
+        return text;
+    }
+
+    return characters.slice(0, maxLength - 1).join('') + '…';
+}
