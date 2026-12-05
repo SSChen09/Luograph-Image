@@ -119,7 +119,7 @@ Bindings (`Settings` -> `Functions`):
 
 8. Pluggable storage: files live on Telegram by default, or in a Cloudflare R2 bucket with one environment variable — old links keep working either way
 
-9. Batch upload with drag & drop and paste support, per-file progress, and one-click copy as URL / Markdown / BBCode / HTML; choose a dashboard category per upload, get readable links such as `/bilibili/xxx.jpg`, and attach a note shown in Telegram captions; optional anti-hotlinking via a referer allowlist
+9. Batch upload with a **staging area**: selected files are previewed and can be removed before you send them together, and with Telegram storage one batch of images is **merged into a single album message** instead of one upload per file. Drag & drop and paste support, per-file progress with failure retry, and one-click copy as URL / Markdown / BBCode / HTML; choose a dashboard category per upload, get readable links such as `/bilibili/xxx.jpg`, and attach a note shown in Telegram captions; optional anti-hotlinking via a referer allowlist
 
 10. Deployment self-check: when configuration is incomplete the homepage says which environment variable or binding is missing and where to set it, instead of failing on the first upload
 
@@ -213,23 +213,33 @@ In the custom domain section of Pages, bind a domain name that exists in Cloudfl
 
 ## Upload API
 
-The upload endpoint is `POST /upload` using `multipart/form-data`, with the file in a field named `file`:
+The upload endpoint is `POST /upload` using `multipart/form-data`, with a single file in a field named `file`:
 
 ```bash
 curl -F "file=@/path/to/image.png" https://your.domain/upload
 ```
 
-The response is a JSON array where `src` is the file's access path (with short links enabled, this returns the short link directly; a categorized upload returns its readable category path):
+To upload several files at once, repeat the same `file` field name (or use `files[]`):
+
+```bash
+curl -F "file=@a.png" -F "file=@b.png" -F "file=@c.png" https://your.domain/upload
+```
+
+The response is a JSON array in the same order as the uploaded files, where `src` is the file's access path (with short links enabled, this returns the short link directly; a categorized upload returns its readable category path):
 
 ```json
-[{ "src": "/file/abc123def456.png" }]
+[{ "src": "/file/abc123def456.png" }, { "src": "/file/def456abc123.jpg" }]
 ```
+
+With Telegram storage, the images in one request are **merged into a single album message** (up to 10 images per message) and videos are grouped 9 at a time, which cuts the number of requests and stays clear of the Bot API rate limit; other file types are sent one per message. Each file in an album gets its own numbered caption (e.g. `📄 [1/3] a.png`). If the album request fails, the files fall back to individual sends instead of failing as a batch.
 
 An optional `categoryId` field can be sent to assign the file to a dashboard category. The id is the one returned by `GET /api/categories`; an unknown id returns `400` before anything is uploaded:
 
 ```bash
 curl -F "file=@/path/to/image.png" -F "categoryId=cat-1234abcd" https://your.domain/upload
 ```
+
+For batch uploads `categoryId` applies to the whole request, and an unknown id rejects the entire batch.
 
 An optional `remark` field (up to 200 characters) can be sent with the upload. It is stored with the file and, when storing to Telegram, appended to the message caption:
 
@@ -246,7 +256,7 @@ curl -u uploader:strong-password -F "file=@/path/to/image.png" https://your.doma
 The endpoint works with upload tools that support custom web image hosts, such as PicGo.
 
 > [!NOTE]
-> When storing to Telegram (the default), uploads are subject to Telegram's Bot API rate limit of roughly **20 messages per minute per channel**. Batch uploads that exceed this rate will start failing with Telegram errors — space out large batches, or switch to [R2 storage](#r2-storage), which has no such limit.
+> When storing to Telegram (the default), uploads are subject to Telegram's Bot API rate limit of roughly **20 messages per minute per channel**. Merging into albums turns N images into 1 message (at most 10 images per message), so a typical batch only consumes one or two messages; you should still pace very large batches (hundreds of files), or switch to [R2 storage](#r2-storage), which has no such limit.
 
 ## Limitations and Free Quotas
 
@@ -312,7 +322,7 @@ npm run start:r2   # terminal 1
 npm run test:e2e   # terminal 2
 ```
 
-The end-to-end suite covers batch upload, drag-and-drop, file retrieval and Content-Type, all four output formats, the setup self-check notice, and the dashboard; screenshots land in `test/e2e/output/`. Env vars: `E2E_BASE_URL` (default http://localhost:8080) and `E2E_CHROMIUM` (path to a Chromium binary, for environments where Playwright cannot download its own).
+The end-to-end suite covers batch upload (including the staging area: no links until you send, files leave the staging area afterwards), drag-and-drop, file retrieval and Content-Type, all four output formats, the setup self-check notice, and the dashboard; screenshots land in `test/e2e/output/`. The Telegram album merging logic is covered by `test/batch-upload.test.js` under `npm test` using a mocked Bot API. Env vars: `E2E_BASE_URL` (default http://localhost:8080) and `E2E_CHROMIUM` (path to a Chromium binary, for environments where Playwright cannot download its own).
 
 > The dashboard (/admin) loads Vue and Element UI from cdn.jsdelivr.net, so it renders blank where that CDN is unreachable — the end-to-end suite detects this and skips the dashboard check instead of failing.
 

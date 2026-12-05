@@ -27,7 +27,10 @@ export function categoryHashtag(name) {
     return `#${cleaned || UNCATEGORIZED_LABEL}`;
 }
 
-export function buildCaption({ timestamp = Date.now(), categoryName = '', fileName = '', remark = '' } = {}) {
+// `albumPosition` is `[index, total]` when the media group form is used: a
+// sendMediaGroup caption caps at 1024 characters *per item* but only the first
+// item shows its caption in most clients, so the position is spelled out.
+export function buildCaption({ timestamp = Date.now(), categoryName = '', fileName = '', remark = '', albumPosition = null } = {}) {
     const note = normalizeRemark(remark);
     const lines = [
         `🕒 ${formatTelegramTimestamp(timestamp)}`,
@@ -38,7 +41,12 @@ export function buildCaption({ timestamp = Date.now(), categoryName = '', fileNa
         lines.push(`📝 ${note}`);
     }
 
-    lines.push(`📄 ${String(fileName == null ? '' : fileName)}`);
+    const name = String(fileName == null ? '' : fileName);
+    if (albumPosition) {
+        lines.push(`📄 [${albumPosition[0]}/${albumPosition[1]}] ${name}`);
+    } else {
+        lines.push(`📄 ${name}`);
+    }
 
     return truncate(lines.join('\n'), MAX_CAPTION_LENGTH);
 }

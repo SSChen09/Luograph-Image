@@ -101,12 +101,25 @@ function makePng(file, rgb) {
   check('存在文件选择输入', inputCount > 0);
   check('支持多文件选择 (multiple)', isMultiple);
 
-  // --- 3. batch upload of two files
+  // --- 3. batch upload of two files through the staging area (待传区)
   const f1 = makePng(path.join(OUT, 'e2e-a.png'), [255, 0, 0]);
   const f2 = makePng(path.join(OUT, 'e2e-b.png'), [0, 128, 255]);
   await fileInput.setInputFiles([f1, f2]);
 
-  // wait for two result links to appear
+  // Files are held in the staging area first; nothing is sent yet.
+  const stage = page.locator('#stage');
+  await page.waitForSelector('#staged-list .staged-item', { timeout: 5000 }).catch(() => {});
+  const stagedCount = await page.locator('#staged-list .staged-item').count();
+  const linksBeforeSend = await page.evaluate(() =>
+    (document.body.innerText.match(/\/file\/[A-Za-z0-9_.\-]+/g) || []).length);
+  check('待传区接收选中文件', stagedCount === 2, `${stagedCount} 个文件在待传区`);
+  check('上传前不会自动发送', linksBeforeSend === 0, `已有 ${linksBeforeSend} 条链接`);
+  await page.screenshot({ path: path.join(OUT, 'shot-2-staged.png'), fullPage: true });
+
+  // One click sends the whole staging area as merged Telegram messages.
+  const sendButton = page.locator('#stage-send');
+  await sendButton.click();
+
   let links = [];
   for (let i = 0; i < 60; i++) {
     links = await page.evaluate(() => {
@@ -129,6 +142,10 @@ function makePng(file, rgb) {
     await page.waitForTimeout(500);
   }
   check('批量上传两个文件后出现两条结果链接', links.length >= 2, `找到 ${links.length} 条: ${links.join(', ')}`);
+
+  // Successfully sent files leave the staging area behind.
+  const lingeringStaged = await page.locator('#staged-list .staged-item').count();
+  check('已上传文件移出待传区', lingeringStaged === 0, `${lingeringStaged} 个文件仍留在待传区`);
   await page.screenshot({ path: path.join(OUT, 'shot-2-uploaded.png'), fullPage: true });
 
   // --- 4. uploaded files are really retrievable and are the bytes we sent
@@ -184,7 +201,7 @@ function makePng(file, rgb) {
 
   await page.screenshot({ path: path.join(OUT, 'shot-3-formats.png'), fullPage: true });
 
-  // --- 6. drag & drop upload
+  // --- 6. drag & drop into the staging area, then send
   const f3 = makePng(path.join(OUT, 'e2e-c.png'), [0, 200, 0]);
   const b64 = fs.readFileSync(f3).toString('base64');
   const beforeDrop = links.length;
@@ -204,6 +221,13 @@ function makePng(file, rgb) {
       el.dispatchEvent(new DragEvent(type, { dataTransfer: dt, bubbles: true, cancelable: true }));
     }
   }, { b64, sel: dropTarget });
+
+  const stagedAfterDrop = await page.evaluate(() => {
+    window.__stagedAfterDrop = document.querySelectorAll('#staged-list .staged-item').length;
+    return window.__stagedAfterDrop;
+  });
+  check('拖拽的文件进入待传区', stagedAfterDrop >= 1, `${stagedAfterDrop} 个文件在待传区`);
+  await page.locator('#stage-send').click();
 
   let afterDrop = beforeDrop;
   for (let i = 0; i < 40; i++) {

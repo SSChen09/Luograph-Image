@@ -281,6 +281,99 @@ button, input, select, textarea { font-family: inherit; }
 }
 .upload-note .icon { width: 13px; height: 13px; margin-top: 1px; color: #9aa8b8; }
 
+/* ---- staging area (待传区) ---- */
+.stage { display: flex; flex-direction: column; gap: 9px; }
+.stage-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.stage-title {
+  display: flex; align-items: center; gap: 6px;
+  color: #6b7a90; font-size: 11px; font-weight: 700; letter-spacing: .03em;
+}
+.stage-title .stage-count {
+  padding: 2px 7px; border-radius: 999px;
+  color: var(--accent-strong); background: var(--accent-soft);
+  font-size: 10px; font-variant-numeric: tabular-nums;
+}
+.stage-title .stage-count[data-empty] { color: #a3adbb; background: #f1f5f9; }
+.stage-actions { display: flex; align-items: center; gap: 6px; }
+.link-btn {
+  border: 0; cursor: pointer; padding: 5px 8px; border-radius: 8px;
+  color: #6b7a90; background: transparent;
+  font-size: 11px; font-weight: 650;
+  transition: background .15s, color .15s;
+}
+.link-btn:hover { color: var(--accent-strong); background: var(--accent-soft); }
+.link-btn[hidden] { display: none; }
+#staged-list {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px;
+  max-height: 268px; overflow-y: auto; padding: 1px;
+  scrollbar-width: thin; scrollbar-color: #d7e2ec transparent;
+}
+#staged-list[hidden] { display: none; }
+.stage[data-empty="true"] #staged-list { display: none; }
+.staged-item {
+  position: relative; display: flex; flex-direction: column; gap: 5px;
+  padding: 6px; border-radius: 13px;
+  background: #f8fbfd; border: 1px solid #e6edf4;
+  animation: stage-in .18s ease both;
+}
+@keyframes stage-in { from { opacity: 0; transform: scale(.97); } to { opacity: 1; transform: none; } }
+.staged-item .staged-thumb {
+  width: 100%; aspect-ratio: 4 / 3; border-radius: 9px; overflow: hidden;
+  display: flex; align-items: center; justify-content: center;
+  background: #eef4f9; font-size: 22px;
+}
+.staged-item .staged-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.staged-item .staged-meta { min-width: 0; padding: 0 2px 1px; }
+.staged-item .staged-name {
+  color: var(--ink); font-size: 11px; font-weight: 650;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.staged-item .staged-sub {
+  margin-top: 1px; color: var(--muted); font-size: 10px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.staged-item .staged-sub.too-big { color: var(--err); }
+.staged-item .staged-remove {
+  position: absolute; top: 9px; right: 9px; width: 22px; height: 22px; padding: 0;
+  display: grid; place-items: center; cursor: pointer;
+  color: #fff; background: rgba(13, 24, 40, .62); border: 0; border-radius: 50%;
+  font-size: 13px; line-height: 1;
+  opacity: 0; transition: opacity .15s, background .15s;
+}
+.staged-item:hover .staged-remove, .staged-item .staged-remove:focus-visible { opacity: 1; }
+.staged-item .staged-remove:hover { background: var(--err); }
+.staged-item .staged-tag {
+  position: absolute; top: 9px; left: 9px;
+  padding: 2px 7px; border-radius: 999px;
+  color: #fff; background: rgba(13, 24, 40, .58);
+  font-size: 9px; font-weight: 700; letter-spacing: .02em;
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+}
+.staged-item.sent { opacity: .5; }
+@media (hover: none) { .staged-item .staged-remove { opacity: 1; } }
+
+.stage-send {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding-top: 2px;
+}
+.stage-summary { min-width: 0; color: var(--muted); font-size: 11px; line-height: 1.6; }
+.stage-summary b { color: var(--ink); font-weight: 700; }
+.btn:disabled {
+  cursor: not-allowed; transform: none;
+  background: #cdd8e4; box-shadow: none; color: #fff;
+}
+.btn:disabled:hover { transform: none; box-shadow: none; }
+.btn .btn-spinner {
+  width: 12px; height: 12px; border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, .45); border-top-color: #fff;
+  animation: spin .7s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .staged-item { animation: none; }
+  .btn .btn-spinner { animation-duration: 1.6s; }
+}
+
 /* ---- results panel ---- */
 .results-card { display: flex; flex-direction: column; overflow: hidden; min-height: 520px; }
 .results-head {
@@ -442,6 +535,9 @@ footer a:hover { color: #fff; text-decoration: underline; text-underline-offset:
   .hero-tags { display: none; }
   .upload-card { padding: 16px; border-radius: 20px; gap: 14px; }
   .upload-options { grid-template-columns: minmax(0, 1fr); }
+  #staged-list { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); max-height: 208px; }
+  .stage-send { flex-direction: column; align-items: stretch; }
+  .stage-send .btn { width: 100%; }
   #dropzone { padding: 22px 14px 20px; }
   .ring { width: 64px; height: 64px; border-radius: 18px; }
   .ring svg { width: 38px; height: 38px; }
@@ -487,7 +583,7 @@ footer a:hover { color: #fff; text-decoration: underline; text-underline-offset:
           <span class="step" aria-hidden="true">01</span>
           <div>
             <h2>选择文件</h2>
-            <p>点击、拖拽或直接粘贴，可一次上传多个文件</p>
+            <p>点击、拖拽或直接粘贴，先放进待传区，确认后再一起上传</p>
           </div>
         </div>
 
@@ -503,6 +599,21 @@ footer a:hover { color: #fff; text-decoration: underline; text-underline-offset:
           <div class="formats" aria-hidden="true"><span>图片</span><span>视频</span><span>音频</span><span>文档</span></div>
         </div>
         <input id="file-input" type="file" multiple>
+
+        <div class="stage" id="stage" data-empty="true">
+          <div class="stage-head">
+            <span class="stage-title">待传区<span class="stage-count" id="staged-count" data-empty>0 个</span></span>
+            <div class="stage-actions">
+              <button type="button" class="link-btn" id="stage-add" hidden>继续添加</button>
+              <button type="button" class="link-btn" id="stage-clear" hidden>清空待传</button>
+            </div>
+          </div>
+          <div id="staged-list" role="list" aria-label="待上传文件" hidden></div>
+          <div class="stage-send">
+            <span class="stage-summary" id="stage-summary" aria-live="polite">选择文件后，它们会先在待传区排队，可随时移除。</span>
+            <button class="btn" type="button" id="stage-send" disabled><span>开始上传</span></button>
+          </div>
+        </div>
 
         <div class="upload-options">
           <div class="field">
@@ -571,10 +682,21 @@ footer a:hover { color: #fff; text-decoration: underline; text-underline-offset:
   var COPY_ICON = '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11.5" height="11.5" rx="2.2"/><path d="M5.5 15.5H5a1.5 1.5 0 0 1-1.5-1.5V5A1.5 1.5 0 0 1 5 3.5h9A1.5 1.5 0 0 1 15.5 5v.5"/></svg>';
 
   var MAX_CONCURRENT = 3;
+  // One request never feeds more than this many files: /upload turns a request
+  // into a few Telegram messages (a media group holds up to 10 items), so very
+  // large selections are sent request by request while showing merged progress.
+  var MAX_BATCH = 20;
+  // Same ceiling as the server (functions/utils/telegram-album.js): the Bot API
+  // cannot accept a larger upload.
+  var MAX_FILE_SIZE = 50 * 1024 * 1024;
+
   var uploaded = [];        // { url, fileName }
+  var staged = [];          // { id, file, name, size, item, state: 'staged' | 'sending' | 'sent' | 'error' }
+  var sending = false;
   var activeUploads = 0;
   var pending = [];
   var currentFormat = 'url';
+  var stagedSeq = 0;
 
   var dropzone = document.getElementById('dropzone');
   var fileInput = document.getElementById('file-input');
@@ -587,6 +709,13 @@ footer a:hover { color: #fff; text-decoration: underline; text-underline-offset:
   var toast = document.getElementById('toast');
   var toastTimer = null;
   var hasCustomBackground = false;
+  var stage = document.getElementById('stage');
+  var stagedList = document.getElementById('staged-list');
+  var stagedCount = document.getElementById('staged-count');
+  var stageSummary = document.getElementById('stage-summary');
+  var sendButton = document.getElementById('stage-send');
+  var stageClear = document.getElementById('stage-clear');
+  var stageAdd = document.getElementById('stage-add');
 
   // ---- wallpaper slideshow ----
   // Mirrors the original homepage: five Bing pictures cross-fading on a 30s
@@ -694,9 +823,19 @@ footer a:hover { color: #fff; text-decoration: underline; text-underline-offset:
     fileInput.click();
   });
   fileInput.addEventListener('change', function () {
-    enqueueFiles(fileInput.files);
+    addToStage(fileInput.files);
     fileInput.value = '';
   });
+
+  stageAdd.addEventListener('click', function () { fileInput.click(); });
+  stageClear.addEventListener('click', function () {
+    if (sending) return;
+    staged.forEach(function (entry) { revokeThumb(entry.item); });
+    staged = [];
+    stagedList.textContent = '';
+    renderStage();
+  });
+  sendButton.addEventListener('click', function () { sendStaged(); });
 
   ['dragenter', 'dragover'].forEach(function (type) {
     dropzone.addEventListener(type, function (event) {
@@ -712,7 +851,7 @@ footer a:hover { color: #fff; text-decoration: underline; text-underline-offset:
   });
   dropzone.addEventListener('drop', function (event) {
     if (event.dataTransfer && event.dataTransfer.files.length) {
-      enqueueFiles(event.dataTransfer.files);
+      addToStage(event.dataTransfer.files);
     }
   });
 
@@ -726,25 +865,349 @@ footer a:hover { color: #fff; text-decoration: underline; text-underline-offset:
         if (file) files.push(file);
       }
     }
-    if (files.length) enqueueFiles(files);
+    if (files.length) addToStage(files);
   });
 
-  // ---- upload queue ----
-  function enqueueFiles(fileList) {
+  // ---- staging area (待传区) ----
+  // Files land here first and are sent together on "开始上传": the server turns
+  // one request into one Telegram message (sendMediaGroup), instead of a message
+  // per file.
+  function addToStage(fileList) {
+    var added = 0;
     Array.prototype.forEach.call(fileList, function (file) {
-      var item = createQueueItem(file);
-      pending.push({ file: file, item: item });
+      staged.push(createStagedEntry(file));
+      added++;
     });
-    updateCount();
-    pumpQueue();
+    if (added) {
+      renderStage();
+      stage.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
   }
 
-  function pumpQueue() {
-    while (activeUploads < MAX_CONCURRENT && pending.length) {
-      var next = pending.shift();
-      activeUploads++;
-      uploadFile(next.file, next.item);
+  function createStagedEntry(file) {
+    var entry = {
+      id: 'staged-' + (++stagedSeq),
+      file: file,
+      name: file.name || '未命名文件',
+      size: file.size,
+      state: 'staged',
+    };
+
+    var root = document.createElement('div');
+    root.className = 'staged-item';
+    root.setAttribute('role', 'listitem');
+    root.dataset.id = entry.id;
+
+    var thumb = document.createElement('div');
+    thumb.className = 'staged-thumb';
+    var thumbUrl = null;
+    if (file.type.indexOf('image/') === 0) {
+      thumbUrl = URL.createObjectURL(file);
+      var img = document.createElement('img');
+      img.alt = '';
+      img.src = thumbUrl;
+      thumb.appendChild(img);
+    } else {
+      thumb.textContent = file.type.indexOf('video/') === 0 ? '🎬'
+        : file.type.indexOf('audio/') === 0 ? '🎵' : '📄';
     }
+
+    var remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'staged-remove';
+    remove.title = '从待传区移除';
+    remove.setAttribute('aria-label', '移除 ' + entry.name);
+    remove.textContent = '×';
+    remove.addEventListener('click', function (event) {
+      event.stopPropagation();
+      removeFromStage(entry.id);
+    });
+
+    var meta = document.createElement('div');
+    meta.className = 'staged-meta';
+    var name = document.createElement('div');
+    name.className = 'staged-name';
+    name.textContent = entry.name;
+    name.title = entry.name;
+    var sub = document.createElement('div');
+    sub.className = 'staged-sub';
+    if (file.size > MAX_FILE_SIZE) {
+      sub.classList.add('too-big');
+      sub.textContent = formatSize(file.size) + ' · 超过 50 MB 上限';
+    } else {
+      sub.textContent = formatSize(file.size);
+    }
+    meta.appendChild(name);
+    meta.appendChild(sub);
+
+    root.appendChild(thumb);
+    root.appendChild(remove);
+    root.appendChild(meta);
+
+    entry.item = { root: root, thumb: thumb, thumbUrl: thumbUrl, remove: remove, sub: sub };
+    stagedList.appendChild(root);
+    return entry;
+  }
+
+  function removeFromStage(id) {
+    if (sending) return;
+    var index = -1;
+    for (var i = 0; i < staged.length; i++) {
+      if (staged[i].id === id) { index = i; break; }
+    }
+    if (index === -1) return;
+
+    revokeThumb(staged[index].item);
+    staged[index].item.root.remove();
+    staged.splice(index, 1);
+    renderStage();
+  }
+
+  function revokeThumb(item) {
+    if (item && item.thumbUrl) URL.revokeObjectURL(item.thumbUrl);
+  }
+
+  function renderStage() {
+    if (sending) {
+      // mid-upload: the summary carries live progress, only the controls move.
+      stage.dataset.empty = 'false';
+      stagedList.hidden = false;
+      stageAdd.hidden = true;
+      stageClear.hidden = true;
+      stagedCount.textContent = staged.length + ' 个';
+      stagedCount.removeAttribute('data-empty');
+      sendButton.disabled = true;
+      sendButton.innerHTML = '';
+      var spinner = document.createElement('span');
+      spinner.className = 'btn-spinner';
+      spinner.setAttribute('aria-hidden', 'true');
+      sendButton.appendChild(spinner);
+      sendButton.appendChild(document.createTextNode('上传中…'));
+      return;
+    }
+
+    var total = staged.length;
+    var sendable = staged.filter(function (entry) { return entry.state === 'staged' && entry.size <= MAX_FILE_SIZE; });
+    var oversized = staged.filter(function (entry) { return entry.state === 'staged' && entry.size > MAX_FILE_SIZE; });
+    var bytes = sendable.reduce(function (sum, entry) { return sum + entry.size; }, 0);
+
+    stage.dataset.empty = total ? 'false' : 'true';
+    stagedList.hidden = total === 0;
+    stageAdd.hidden = total === 0;
+    stageClear.hidden = total === 0 || sending;
+    stagedCount.textContent = total + ' 个';
+    if (total) stagedCount.removeAttribute('data-empty');
+    else stagedCount.setAttribute('data-empty', '');
+
+    sendButton.disabled = sending || sendable.length === 0;
+    sendButton.innerHTML = '';
+    if (sending) {
+      var spinner = document.createElement('span');
+      spinner.className = 'btn-spinner';
+      spinner.setAttribute('aria-hidden', 'true');
+      sendButton.appendChild(spinner);
+    }
+    sendButton.appendChild(document.createTextNode(sending ? '上传中…' : '开始上传'));
+
+    if (!total) {
+      stageSummary.textContent = '选择文件后，它们会先在待传区排队，可随时移除。';
+      return;
+    }
+
+    var parts = ['共 <b>' + sendable.length + '</b> 个文件', formatSize(bytes)];
+    if (sendable.length > 1) {
+      // Same batching as the server: 10 items per media group.
+      parts.push('将合并为 <b>' + Math.ceil(sendable.length / 10) + '</b> 条 Telegram 消息');
+    }
+    if (oversized.length) {
+      parts.push('<span style="color:var(--err)">' + oversized.length + ' 个超过 50 MB 不会上传</span>');
+    }
+    stageSummary.innerHTML = parts.join(' · ');
+  }
+
+  function takeSendableBatch() {
+    var batch = [];
+    for (var i = 0; i < staged.length && batch.length < MAX_BATCH; i++) {
+      var entry = staged[i];
+      if (entry.state === 'staged' && entry.size <= MAX_FILE_SIZE) {
+        entry.state = 'sending';
+        batch.push(entry);
+      }
+    }
+    return batch;
+  }
+
+  // Uploads the staged files request by request; every request is one merged
+  // Telegram message, and all files in a batch share one progress bar.
+  function sendStaged() {
+    if (sending) return;
+
+    sentThisRun = 0;
+    prevLanes = [];
+    staged.forEach(function (entry) { entry.lane = null; });
+    queue.textContent = '';
+    updateCount();
+
+    var batch = takeSendableBatch();
+    if (!batch.length) {
+      renderStage();
+      return;
+    }
+
+    sending = true;
+    batch.forEach(function (entry) {
+      setStagedTag(entry, '发送中');
+    });
+    renderStage();
+    sendBatch(batch);
+  }
+
+  function sendBatch(batch) {
+    var formData = new FormData();
+    batch.forEach(function (entry) { formData.append('file', entry.file); });
+
+    var remark = remarkInput ? remarkInput.value.trim() : '';
+    if (remark) formData.append('remark', remark);
+
+    var categoryId = categorySelect ? categorySelect.value : '';
+    if (categoryId) formData.append('categoryId', categoryId);
+
+    // Local files leave the upload waiting on the server, so the list fills in
+    // before the first progress event arrives.
+    syncLanes(batch, 0, 0, 0);
+
+    var xhr = new XMLHttpRequest();
+    xhr.open('POST', '/upload');
+
+    xhr.upload.onprogress = function (event) {
+      if (!event.lengthComputable) return;
+      var percent = Math.round(event.loaded / event.total * 100);
+      syncLanes(batch, percent, event.total, event.loaded);
+      stageSummary.innerHTML = '正在上传 <b>' + batch.length + '</b> 个文件' +
+        (batch.length > 1 ? '（合并为 ' + Math.ceil(batch.length / 10) + ' 条 Telegram 消息）' : '') +
+        ' · ' + byteProgress(event.loaded, event.total) + ' · ' + percent + '%';
+    };
+
+    xhr.onload = function () {
+      var entries = null;
+      try {
+        var data = JSON.parse(xhr.responseText);
+        if (Array.isArray(data) && data.length === batch.length) {
+          entries = data;
+        } else if (data && data.error) {
+          entries = batch.map(function () { return { error: data.error }; });
+        }
+      } catch (parseError) { /* fall through */ }
+
+      if (!entries) {
+        entries = batch.map(function () { return { error: 'HTTP ' + xhr.status }; });
+      }
+
+      batch.forEach(function (entry, index) {
+        var entryResult = entries[index] || {};
+        if (entryResult.src) {
+          entry.state = 'sent';
+          finishItem(entry, entryResult.src);
+        } else {
+          entry.state = 'error';
+          failItem(entry, entryResult.error || ('HTTP ' + xhr.status));
+        }
+      });
+      batchDone();
+    };
+
+    xhr.onerror = function () {
+      batch.forEach(function (entry) {
+        entry.state = 'error';
+        failItem(entry, '网络错误');
+      });
+      batchDone();
+    };
+
+    xhr.send(formData);
+  }
+
+  function setStagedTag(entry, text) {
+    if (entry.item) setStagedTagOn(entry.item, text);
+  }
+
+  function setStagedTagOn(item, text) {
+    var old = item.root.querySelector('.staged-tag');
+    if (old) old.remove();
+    var tag = document.createElement('span');
+    tag.className = 'staged-tag';
+    tag.textContent = text;
+    item.root.appendChild(tag);
+  }
+
+  function batchDone() {
+    var failed = staged.filter(function (entry) { return entry.state === 'error'; });
+    var next = staged.filter(function (entry) { return entry.state === 'staged' && entry.size <= MAX_FILE_SIZE; });
+
+    if (next.length) {
+      sendBatch(takeSendableBatch());
+      return;
+    }
+
+    sending = false;
+    // Successfully sent files leave the staging area; failures stay so they
+    // can be retried without picking them again.
+    staged = failed;
+    stagedList.textContent = '';
+    failed.forEach(function (entry) {
+      revokeThumb(entry.item);
+      var rebuilt = createStagedEntry(entry.file);
+      rebuilt.item.root.classList.add('failed');
+      rebuilt.item.sub.classList.add('too-big');
+      rebuilt.item.sub.textContent = entry.error || '上传失败';
+      rebuilt.item.sub.title = entry.error || '上传失败';
+      setStagedTagOn(rebuilt.item, '失败');
+      entry.item = rebuilt.item;
+      entry.lane = null;
+      stagedList.appendChild(rebuilt.item.root);
+    });
+    prevLanes = [];
+    if (failed.length) {
+      showToast('有 ' + failed.length + ' 个文件上传失败，可重试');
+      renderStage();
+      return;
+    }
+    renderStage();
+    showToast(sentThisRun + ' 个文件已上传');
+    sentThisRun = 0;
+  }
+
+  // Mirrors of the staged entries currently rendered as rows in the upload
+  // list; the list is rebuilt on every batch so names stay in file order.
+  var prevLanes = [];
+  var sentThisRun = 0;
+
+  // Advances every row to `percent`, appending new rows in file order.
+  function syncLanes(batch, percent, totalBytes, loaded) {
+    var lanes = [];
+    batch.forEach(function (entry) {
+      if (entry.state === 'sent' || entry.state === 'error') return;
+      if (!entry.lane) entry.lane = createQueueItem(entry);
+      lanes.push(entry.lane);
+      entry.lane.root.classList.add('sending');
+      entry.lane.bar.style.width = percent + '%';
+      entry.lane.meta.textContent = formatSize(entry.size) + ' · ' + byteProgress(loaded, totalBytes);
+    });
+
+    // Remove rows that are no longer part of the batch (e.g. one failed and the
+    // next request started); they are re-added at the end.
+    prevLanes.forEach(function (lane) {
+      if (lanes.indexOf(lane) === -1 && lane.root.parentNode) lane.root.parentNode.removeChild(lane.root);
+    });
+    lanes.forEach(function (lane) {
+      queue.appendChild(lane.root);
+    });
+    prevLanes = lanes;
+    updateCount();
+  }
+
+  function byteProgress(loaded, total) {
+    return formatSize(Math.min(loaded, total)) + ' / ' + formatSize(total);
   }
 
   function updateCount() {
@@ -752,9 +1215,13 @@ footer a:hover { color: #fff; text-decoration: underline; text-underline-offset:
     fileCount.textContent = total ? '共 ' + total + ' 个文件' : '0 个文件';
   }
 
-  function createQueueItem(file) {
+  // One result row in the upload list for a staged entry. Rows are created when
+  // their batch starts and are re-appended in file order by syncLanes.
+  function createQueueItem(entry) {
+    var file = entry.file;
     var item = document.createElement('div');
     item.className = 'item';
+    item.dataset.id = entry.id;
 
     var thumb;
     if (file.type.indexOf('image/') === 0) {
@@ -774,10 +1241,10 @@ footer a:hover { color: #fff; text-decoration: underline; text-underline-offset:
     info.className = 'info';
     var name = document.createElement('div');
     name.className = 'name';
-    name.textContent = file.name;
+    name.textContent = entry.name;
     var meta = document.createElement('div');
     meta.className = 'meta';
-    meta.textContent = formatSize(file.size) + ' · 等待上传…';
+    meta.textContent = formatSize(entry.size) + ' · 等待上传…';
     var progress = document.createElement('div');
     progress.className = 'progress';
     progress.appendChild(document.createElement('i'));
@@ -787,97 +1254,55 @@ footer a:hover { color: #fff; text-decoration: underline; text-underline-offset:
 
     item.appendChild(thumb);
     item.appendChild(info);
-    queue.appendChild(item);
 
     return { root: item, meta: meta, bar: progress.firstChild };
   }
 
-  function uploadFile(file, item) {
-    var formData = new FormData();
-    formData.append('file', file);
-
-    var remark = remarkInput ? remarkInput.value.trim() : '';
-    if (remark) formData.append('remark', remark);
-
-    var categoryId = categorySelect ? categorySelect.value : '';
-    if (categoryId) formData.append('categoryId', categoryId);
-
-    var xhr = new XMLHttpRequest();
-    xhr.open('POST', '/upload');
-
-    xhr.upload.onprogress = function (event) {
-      if (event.lengthComputable) {
-        var percent = Math.round(event.loaded / event.total * 100);
-        item.bar.style.width = percent + '%';
-        item.meta.textContent = formatSize(file.size) + ' · 上传中 ' + percent + '%';
-      }
-    };
-
-    xhr.onload = function () {
-      var src = null;
-      var errorMessage = null;
-      try {
-        var data = JSON.parse(xhr.responseText);
-        if (xhr.status === 200 && data && data[0] && data[0].src) {
-          src = data[0].src;
-        } else {
-          errorMessage = (data && data.error) || ('HTTP ' + xhr.status);
-        }
-      } catch (parseError) {
-        errorMessage = 'HTTP ' + xhr.status;
-      }
-
-      if (src) {
-        finishItem(item, file, src);
-      } else {
-        failItem(item, file, errorMessage);
-      }
-      activeUploads--;
-      pumpQueue();
-    };
-
-    xhr.onerror = function () {
-      failItem(item, file, '网络错误');
-      activeUploads--;
-      pumpQueue();
-    };
-
-    xhr.send(formData);
-  }
-
-  function finishItem(item, file, src) {
+  function finishItem(entry, src) {
     var fullUrl = location.origin + src;
-    uploaded.push({ url: fullUrl, fileName: file.name });
+    uploaded.push({ url: fullUrl, fileName: entry.name });
+    sentThisRun++;
 
-    item.root.classList.add('done');
-    item.bar.style.width = '100%';
-    item.meta.textContent = '';
-    var state = document.createElement('span');
-    state.className = 'state';
-    state.innerHTML = TICK_ICON;
-    state.appendChild(document.createTextNode('上传成功'));
-    item.meta.appendChild(document.createTextNode(formatSize(file.size) + ' · '));
-    item.meta.appendChild(state);
+    if (entry.lane) {
+      var lane = entry.lane;
+      lane.root.classList.add('done');
+      lane.bar.style.width = '100%';
+      lane.meta.textContent = '';
+      var state = document.createElement('span');
+      state.className = 'state';
+      state.innerHTML = TICK_ICON;
+      state.appendChild(document.createTextNode('上传成功'));
+      lane.meta.appendChild(document.createTextNode(formatSize(entry.size) + ' · '));
+      lane.meta.appendChild(state);
 
-    var copyButton = document.createElement('button');
-    copyButton.type = 'button';
-    copyButton.className = 'copy-one';
-    copyButton.title = '复制链接';
-    copyButton.setAttribute('aria-label', '复制 ' + file.name + ' 的链接');
-    copyButton.innerHTML = COPY_ICON;
-    copyButton.addEventListener('click', function () {
-      copyText(formatLink({ url: fullUrl, fileName: file.name }, currentFormat));
-    });
-    item.root.appendChild(copyButton);
+      var copyButton = document.createElement('button');
+      copyButton.type = 'button';
+      copyButton.className = 'copy-one';
+      copyButton.title = '复制链接';
+      copyButton.setAttribute('aria-label', '复制 ' + entry.name + ' 的链接');
+      copyButton.innerHTML = COPY_ICON;
+      copyButton.addEventListener('click', function () {
+        copyText(formatLink({ url: fullUrl, fileName: entry.name }, currentFormat));
+      });
+      lane.root.appendChild(copyButton);
+    }
+
+    setStagedTag(entry, '已上传');
+    if (entry.item) entry.item.root.classList.add('sent');
 
     renderOutput();
   }
 
-  function failItem(item, file, message) {
-    item.root.classList.add('error');
-    item.bar.style.width = '100%';
-    item.meta.className = 'meta error';
-    item.meta.textContent = '上传失败：' + message;
+  function failItem(entry, message) {
+    entry.error = message;
+    setStagedTag(entry, '失败');
+    if (entry.lane) {
+      var lane = entry.lane;
+      lane.root.classList.add('error');
+      lane.bar.style.width = '100%';
+      lane.meta.className = 'meta error';
+      lane.meta.textContent = '上传失败：' + message;
+    }
   }
 
   // ---- link formats ----
@@ -920,6 +1345,15 @@ footer a:hover { color: #fff; text-decoration: underline; text-underline-offset:
     queue.textContent = '';
     updateCount();
     renderOutput();
+    // A running upload keeps its staged entries so the results stay traceable;
+    // only an idle staging area is cleared here.
+    if (!sending) {
+      staged.forEach(function (entry) { revokeThumb(entry.item); });
+      staged = [];
+      prevLanes = [];
+      stagedList.textContent = '';
+      renderStage();
+    }
   });
 
   // ---- helpers ----

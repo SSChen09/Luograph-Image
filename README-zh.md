@@ -119,7 +119,7 @@
 
 8.可插拔的存储后端：文件默认存储在 Telegram，也可通过一个环境变量切换到 Cloudflare R2 存储桶——切换后旧链接依然有效
 
-9.批量上传，支持拖拽和粘贴上传、逐文件进度显示，以及 URL / Markdown / BBCode / HTML 四种格式一键复制；上传时可选择后台分类，获得形如 `/bilibili/xxx.jpg` 的可读链接；可填写备注并显示在 Telegram 消息中；可选的 Referer 白名单防盗链
+9.批量上传：选中的文件先进入**待传区**逐张预览、确认无误后一次性上传；使用 Telegram 存储时同一批图片会**合并成一条相册消息**发往 Telegram，而不是一张一张发。支持拖拽和粘贴上传、每个文件的独立进度与失败重试，以及 URL / Markdown / BBCode / HTML 四种格式一键复制；上传时可选择后台分类，获得形如 `/bilibili/xxx.jpg` 的可读链接；可填写备注并显示在 Telegram 消息中；可选的 Referer 白名单防盗链
 
 10.部署自检：配置缺失时首页会直接指出缺哪个环境变量或绑定、去哪里补，而不是等到第一次上传才失败
 
@@ -213,23 +213,33 @@
 
 ## API 上传
 
-上传接口为 `POST /upload`，使用 `multipart/form-data` 格式，文件字段名为 `file`：
+上传接口为 `POST /upload`，使用 `multipart/form-data` 格式。单个文件使用字段名 `file`：
 
 ```bash
 curl -F "file=@/path/to/image.png" https://your.domain/upload
 ```
 
-返回一个 JSON 数组，`src` 为文件的访问路径（开启短链接功能后，这里会直接返回短链接；带分类上传时返回可读的分类路径）：
+一次上传多个文件时，重复使用同一个 `file` 字段名即可（也接受 `files[]`）：
+
+```bash
+curl -F "file=@a.png" -F "file=@b.png" -F "file=@c.png" https://your.domain/upload
+```
+
+返回一个 JSON 数组，顺序与文件字段一致，`src` 为文件的访问路径（开启短链接功能后，这里会直接返回短链接；带分类上传时返回可读的分类路径）：
 
 ```json
-[{ "src": "/file/abc123def456.png" }]
+[{ "src": "/file/abc123def456.png" }, { "src": "/file/def456abc123.jpg" }]
 ```
+
+使用 Telegram 存储时，同一批中的图片会自动**合并为一条相册消息**上传（每 10 张一组），视频同样按 9 个一组成组发送，减少请求次数、避开 Bot API 的频率限制；非图片/视频文件各自单独发送。相册中每个文件的 caption 会标明序号（如 `📄 [1/3] a.png`）。单个文件失败时会自动回退为单独发送，不会连带整批失败。
 
 可以额外携带可选的 `categoryId` 字段，把文件归入后台创建的某个分类。该 id 来自 `GET /api/categories`；id 不存在时会在上传前返回 `400`：
 
 ```bash
 curl -F "file=@/path/to/image.png" -F "categoryId=cat-1234abcd" https://your.domain/upload
 ```
+
+批量上传时 `categoryId` 作用于整批文件。若其中任何一个 id 不存在，整批文件都不会上传并返回 `400`。
 
 上传时还可以额外携带可选的 `remark` 字段（最多 200 字）。它会随文件保存，并在使用 Telegram 存储时追加到消息 caption 中：
 
@@ -246,11 +256,11 @@ curl -u uploader:strong-password -F "file=@/path/to/image.png" https://your.doma
 该接口可配合 PicGo 等支持自定义 Web 图床的上传工具使用。
 
 > [!NOTE]
-> 使用 Telegram 存储（默认）时，上传受 Telegram Bot API 速率限制约束：**每个频道约 20 条消息/分钟**。批量上传超过该速率时会开始收到 Telegram 报错——请控制批量上传的节奏，或改用没有此限制的 [R2 存储](#r2-存储)。
+> 使用 Telegram 存储（默认）时，上传受 Telegram Bot API 速率限制约束：**每个频道约 20 条消息/分钟**。合并相册会把 N 张图片压缩为 1 条消息（每条消息最多 10 张），因此一次批量上传通常只占用 1～2 条额度；仍建议控制超大批量（数百个文件）的节奏，或改用没有此限制的 [R2 存储](#r2-存储)。
 
 ## 使用限制与免费额度
 
-1.目前图片文件默认通过 Telegram Bot API 上传并存储于 Telegram，上传单个文件大小受 Telegram Bot API 限制（约 50MB）；但 Bot API 的文件下载接口（getFile）最大仅支持 20MB，超过 20MB 的文件上传后将无法正常加载，因此实际可用的单文件大小请以 20MB 为准。此外 Telegram 对 Bot 有每频道约 20 条消息/分钟的速率限制，会制约持续批量上传的吞吐。改用 [R2 存储](#r2-存储)后这两项限制均不存在
+1.目前图片文件默认通过 Telegram Bot API 上传并存储于 Telegram，上传单个文件大小受 Telegram Bot API 限制（约 50MB）；但 Bot API 的文件下载接口（getFile）最大仅支持 20MB，超过 20MB 的文件上传后将无法正常加载，因此实际可用的单文件大小请以 20MB 为准。此外 Telegram 对 Bot 有每频道约 20 条消息/分钟的速率限制；合并相册（每 10 张图片一条消息）已大幅降低批量上传的占用，但连续上传超大批量时仍可能触及。改用 [R2 存储](#r2-存储)后这两项限制均不存在
 
 2.由于使用 Cloudflare 的网络，图片的加载速度在某些地区可能得不到保证
 
@@ -312,7 +322,7 @@ npm run start:r2   # 终端 1
 npm run test:e2e   # 终端 2
 ```
 
-端到端测试会覆盖批量上传、拖拽上传、文件取回与 Content-Type、四种格式输出、配置自检提示和后台页面，截图输出在 `test/e2e/output/`。可用环境变量：`E2E_BASE_URL`（默认 http://localhost:8080）、`E2E_CHROMIUM`（指定 Chromium 可执行文件路径，用于无法下载 Playwright 自带浏览器的环境）。
+端到端测试会覆盖批量上传（含待传区：上传前不出链接、上传后移出待传区）、拖拽上传、文件取回与 Content-Type、四种格式输出、配置自检提示和后台页面，截图输出在 `test/e2e/output/`。Telegram 相册合并逻辑由 `npm test` 中的 `test/batch-upload.test.js` 以 mock 覆盖。可用环境变量：`E2E_BASE_URL`（默认 http://localhost:8080）、`E2E_CHROMIUM`（指定 Chromium 可执行文件路径，用于无法下载 Playwright 自带浏览器的环境）。
 
 > 后台页面（/admin）从 cdn.jsdelivr.net 加载 Vue 与 Element UI，因此在无法访问该 CDN 的网络环境下会显示空白——端到端测试检测到这种情况会跳过后台检查而不是报失败。
 
@@ -321,6 +331,13 @@ npm run test:e2e   # 终端 2
 Hostloc @feixiang 和@乌拉擦 提供的思路和代码
 
 ## 更新日志
+2026 年 12 月 5 日--待传区与 Telegram 合并上传
+
+- 首页批量上传新增**待传区**：选中的文件先以缩略图排队（显示数量、总大小与"将合并为 N 条消息"），可随时单独移除或清空，确认后再一次性上传
+- 使用 Telegram 存储时，同一批图片会**合并成一条相册消息**（每 10 张一组）发送，视频按 9 个一组成组，不再是每个文件一条消息、一张一张传；相册失败时自动回退为逐个发送，单个文件过大只影响它自己
+- `POST /upload` 支持一次提交多个 `file` 字段，返回顺序与文件一致；新增 `plannedBatches` 规划逻辑与单元测试（`test/batch-upload.test.js`）
+- 端到端测试补充待传区交互（上传前不入库、上传后移出待传区、拖拽文件进入待传区）
+
 2026 年 7 月 25 日--部署自检与测试基建
 
 - 新增**部署自检**：`GET /api/config` 现在会返回 `ready` 与 `setup` 状态，首页在配置不完整时直接显示需要补哪个环境变量/绑定以及在哪里设置（只返回状态枚举，不回显任何配置值）

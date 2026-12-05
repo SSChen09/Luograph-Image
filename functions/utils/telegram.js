@@ -1,4 +1,6 @@
 import { isEmptyBinding } from './http.js';
+import { getMediaKind } from './telegram-album.js';
+import { buildCaption } from './telegram-caption.js';
 
 const MAX_RETRIES = 2;
 
@@ -89,6 +91,68 @@ export async function sendToTelegram(formData, apiEndpoint, env, retryCount = 0)
     }
     return { success: false, error: 'Network error occurred' };
   }
+}
+
+// Sends 2–10 files as one Telegram message (sendMediaGroup) and returns one
+// entry per item, in input order:
+//   { ok: true, data }               <- the Bot API message for that item
+//   { ok: false, error }             <- that item's upload failed (never thrown)
+// A failed album also falls back to the same files sent one by one, so a size
+// or ratio rejected mid-group cannot take the other files down with it.
+export async function sendMediaGroupToTelegram(entries, env) {
+  const formData = new FormData();
+  formData.append('chat_id', env.TG_Chat_ID);
+
+  // `media` must be a JSON part (application/json), not a plain string field.
+  const media = entries.map((entry, index) => {
+    const attachName = `file${index}`;
+    // Appended in the same order as the media entries. Telegram matches each
+    // attach:// name to a file part by position.
+    formData.append(attachName, entry.file);
+
+    // Most clients only render the first item's caption, so every item is
+    // labelled with its position in the batch.
+    return {
+      type: getMediaKind(entry.file.type) === 'photo' ? 'photo' : 'document',
+      media: `attach://${attachName}`,
+      caption: buildCaption({ ...entry.caption, albumPosition: [index + 1, entries.length] }),
+    };
+  });
+  // A Blob part (filename 'media') is what the Bot API expects for this field;
+  // a plain string field is rejected as not being application/json.
+  formData.append('media', new Blob([JSON.stringify(media)], { type: 'application/json' }), 'media');
+
+  const response = await fetch(`https://api.telegram.org/bot${env.TG_Bot_Token}/sendMediaGroup`, {
+    method: 'POST',
+    body: formData,
+  });
+  const responseData = await parseTelegramResponse(response);
+  const messages = Array.isArray(responseData?.result) ? responseData.result : [];
+
+  if (!response.ok) {
+    console.error(`Telegram sendMediaGroup failed: ${formatTelegramError('sendMediaGroup', response, responseData)}`);
+  } else if (messages.length !== entries.length) {
+    // A media group can be delivered partially; the missing items are retried
+    // individually so no file is silently dropped.
+    console.error(`Telegram sendMediaGroup returned ${messages.length}/${entries.length} messages; retrying missing items`);
+  }
+
+  return Promise.all(entries.map(async (entry, index) => {
+    if (messages[index]) {
+      // Same shape as a single-message Bot API response, so toResult and
+      // getFileId work unchanged for album items.
+      return { ok: true, data: { ok: true, result: messages[index] } };
+    }
+
+    const { endpoint, field } = getUploadTarget(entry.file);
+    const single = await sendToTelegram(
+      createTelegramFormData(env.TG_Chat_ID, field, entry.file, entry.caption.caption),
+      endpoint,
+      env,
+    );
+
+    return single.success ? { ok: true, data: single.data } : { ok: false, error: single.error };
+  }));
 }
 
 async function parseTelegramResponse(response) {
