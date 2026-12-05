@@ -315,6 +315,39 @@ describe('telegram album planning', function () {
     assert.deepStrictEqual(batches.map(batch => batch.map(item => item.index)), [[0, 1]]);
   });
 
+  it('puts photos and videos into the same album stream', async function () {
+    const { planTelegramBatches } = await import('../functions/utils/telegram-album.js');
+    const files = [
+      { type: 'image/png', size: MB, name: 'a.png' },
+      { type: 'video/mp4', size: 2 * MB, name: 'v.mp4' },
+      { type: 'image/png', size: MB, name: 'b.png' },
+    ];
+
+    // A mixed selection used to become two messages; one album fits both items
+    // and preserves the order the user picked.
+    assert.deepStrictEqual(
+      planTelegramBatches(files).map(batch => batch.map(item => item.index)),
+      [[0, 1, 2]],
+    );
+  });
+
+  it('never mixes audio and documents in one album', async function () {
+    const { planTelegramBatches } = await import('../functions/utils/telegram-album.js');
+    const files = [
+      { type: 'audio/mpeg', size: MB, name: 'a.mp3' },
+      { type: 'text/plain', size: 1024, name: 'b.txt' },
+      { type: 'audio/mpeg', size: MB, name: 'c.mp3' },
+      { type: 'text/plain', size: 1024, name: 'd.txt' },
+    ];
+
+    // Bot API only groups documents and audio with their own type, so these are
+    // two albums, each of two items.
+    assert.deepStrictEqual(
+      planTelegramBatches(files).map(batch => batch.map(item => item.index)).sort(),
+      [[0, 2], [1, 3]],
+    );
+  });
+
   it('puts small non-media files into one attachment album of at most nine', async function () {
     const { planTelegramBatches } = await import('../functions/utils/telegram-album.js');
     const docs = Array.from({ length: 11 }, (_, index) =>
@@ -329,6 +362,22 @@ describe('telegram album planning', function () {
     const batches = planTelegramBatches([{ type: 'text/plain', size: 1024, name: 'a.txt' }]);
     assert.strictEqual(batches.length, 1);
     assert.strictEqual(batches[0].length, 1);
+  });
+
+  it('groups audio the Bot API cannot play as music with the documents', async function () {
+    const { planTelegramBatches } = await import('../functions/utils/telegram-album.js');
+    const files = [
+      { type: 'audio/x-wav', size: MB, name: 'a.wav' },
+      { type: 'text/plain', size: 1024, name: 'b.txt' },
+      { type: 'audio/mpeg', size: MB, name: 'c.mp3' },
+    ];
+
+    // sendAudio only takes MP3/M4A, so the WAV is uploaded as a document and can
+    // share the document album; the MP3 stays in its own album.
+    assert.deepStrictEqual(
+      planTelegramBatches(files).map(batch => batch.map(item => item.index)),
+      [[0, 1], [2]],
+    );
   });
 });
 
@@ -385,6 +434,96 @@ describe('media group sender', function () {
       assert.strictEqual(results.length, 2);
       assert.deepStrictEqual(results.map(result => result.ok), [false, false]);
       assert.match(results[0].error, /Telegram sendDocument failed: 400 Bad Request/);
+    } finally {
+      fetchMock.restore();
+    }
+  });
+
+  it('sends each file with its own media type', async function () {
+    const { sendMediaGroupToTelegram } = await import('../functions/utils/telegram.js');
+    const seen = [];
+    const fetchMock = installFetchMock(async (input, init) => {
+      const media = JSON.parse(await init.body.get('media').text());
+      seen.push(media.map(item => item.type));
+      return Response.json({ ok: true, result: albumMessages(media.length) });
+    });
+
+    try {
+      const caption = { timestamp: 0, fileName: 'x', caption: 'x' };
+      await sendMediaGroupToTelegram([
+        { file: new File(['a'], 'a.png', { type: 'image/png' }), caption },
+        { file: new File(['b'], 'v.mp4', { type: 'video/mp4' }), caption },
+        { file: new File(['c'], 'c.mp3', { type: 'audio/mpeg' }), caption },
+      ], { TG_Bot_Token: 't', TG_Chat_ID: '-1' });
+
+      // A video sent as `document` would only download; `audio` reaches the
+      // music player.
+      assert.deepStrictEqual(seen, [['photo', 'video', 'audio']]);
+    } finally {
+      fetchMock.restore();
+    }
+  });
+
+  it('retries the album after a rate limit instead of splitting it', async function () {
+    const { sendMediaGroupToTelegram } = await import('../functions/utils/telegram.js');
+    let albumCalls = 0;
+    const fetchMock = installFetchMock(async (input, init) => {
+      if (String(input).endsWith('/sendMediaGroup')) {
+        albumCalls += 1;
+        if (albumCalls === 1) {
+          return Response.json({
+            ok: false,
+            error_code: 429,
+            description: 'Too Many Requests: retry after 0.05',
+            parameters: { retry_after: 0.05 },
+          }, { status: 429 });
+        }
+        return Response.json({ ok: true, result: albumMessages(2) });
+      }
+      throw new Error('the album must be retried, not split');
+    });
+
+    try {
+      const caption = { timestamp: 0, fileName: 'x', caption: 'x' };
+      const results = await sendMediaGroupToTelegram([
+        { file: new File(['a'], 'a.png', { type: 'image/png' }), caption },
+        { file: new File(['b'], 'b.png', { type: 'image/png' }), caption },
+      ], { TG_Bot_Token: 't', TG_Chat_ID: '-1' });
+
+      assert.deepStrictEqual(results.map(result => result.ok), [true, true]);
+      assert.strictEqual(albumCalls, 2);
+    } finally {
+      fetchMock.restore();
+    }
+  });
+
+  it('retries missing album items one at a time', async function () {
+    const { sendMediaGroupToTelegram } = await import('../functions/utils/telegram.js');
+    let active = 0;
+    let maxActive = 0;
+    const fetchMock = installFetchMock(async (input) => {
+      if (String(input).endsWith('/sendMediaGroup')) {
+        return Response.json({ ok: false, description: 'Bad Request' }, { status: 400 });
+      }
+
+      active += 1;
+      maxActive = Math.max(maxActive, active);
+      await new Promise(resolve => setTimeout(resolve, 5));
+      active -= 1;
+      return Response.json({ ok: true, result: { message_id: 7, document: { file_id: 'solo' } } });
+    });
+
+    try {
+      const caption = { timestamp: 0, fileName: 'x', caption: 'x' };
+      await sendMediaGroupToTelegram([
+        { file: new File(['a'], 'a.txt', { type: 'text/plain' }), caption },
+        { file: new File(['b'], 'b.txt', { type: 'text/plain' }), caption },
+        { file: new File(['c'], 'c.txt', { type: 'text/plain' }), caption },
+      ], { TG_Bot_Token: 't', TG_Chat_ID: '-1' });
+
+      // Parallel fallback sends were what pushed a failed album straight into
+      // another rate limit.
+      assert.strictEqual(maxActive, 1);
     } finally {
       fetchMock.restore();
     }

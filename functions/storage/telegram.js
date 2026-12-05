@@ -1,5 +1,6 @@
 import {
     createTelegramFormData,
+    deleteTelegramMessage,
     getFileId,
     getTelegramFilePath,
     getUploadTarget,
@@ -10,6 +11,12 @@ import {
 
 import { buildCaption } from '../utils/telegram-caption.js';
 import { planTelegramBatches, TELEGRAM_MAX_FILE_BYTES } from '../utils/telegram-album.js';
+
+// Ids longer than '/file/' + 33 characters were uploaded through the Bot API;
+// shorter ones are legacy Telegraph ids, which cannot be deleted.
+export function isBotApiId(fileId) {
+    return typeof fileId === 'string' && fileId.length > 33;
+}
 
 export const telegramProvider = {
     key: 'telegram',
@@ -92,6 +99,24 @@ export const telegramProvider = {
         });
     },
 
+    // Bot API files (ids longer than 33 characters) are removed by deleting the
+    // chat message that carries them; Telegraph ids have no deletion API.
+    async deleteFile(env, fileId, metadata = {}) {
+        if (!isBotApiId(fileId)) {
+            return {
+                ok: false,
+                unsupported: true,
+                reason: 'telegraph',
+                error: 'Telegraph files cannot be deleted: the Telegraph API has no delete endpoint',
+            };
+        }
+
+        return deleteTelegramMessage(env, {
+            chatId: metadata.telegramChatId || env.TG_Chat_ID,
+            messageId: metadata.telegramMessageId,
+        });
+    },
+
     async fetchFile(env, request, url, fileId) {
         const fileUrl = await resolveFileUrl(env, url, fileId);
         return fetch(fileUrl, {
@@ -151,9 +176,8 @@ function toResult(responseData, fileExtension, env) {
 }
 
 async function resolveFileUrl(env, url, fileId) {
-    // Same threshold as the old `url.pathname.length > 39` check ('/file/' + id):
-    // ids longer than 33 characters were uploaded via the Telegram Bot API.
-    if (fileId.length > 33) {
+    // Same threshold as the old `url.pathname.length > 39` check ('/file/' + id).
+    if (isBotApiId(fileId)) {
         const filePath = await getTelegramFilePath(env, fileId.split('.')[0]);
         return `https://api.telegram.org/file/bot${env.TG_Bot_Token}/${filePath}`;
     }

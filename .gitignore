@@ -1,7 +1,33 @@
-node_modules/.bin/*
-node_modules/.mf/*
-.wrangler/*
-data/*
-data-broken/*
-test/e2e/output/*
-node_modules
+# Dependencies (installed by `npm ci`, the CI workflow reinstalls them)
+node_modules/
+
+# Local Cloudflare/Wrangler state and build output
+.wrangler/
+dist/
+
+# Local data persisted by `wrangler pages dev --persist-to` and test output
+data/
+data-broken/
+test/e2e/output/
+coverage/
+
+# Temporary analysis and sandbox artifacts
+.tmp/
+.acl-recovery/
+
+# Secrets and local environment overrides
+.dev.vars
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+npm-debug.log*
+
+# Editor and OS clutter
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini

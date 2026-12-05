@@ -24,6 +24,26 @@ export const r2Provider = {
         return { id };
     },
 
+    // R2 deletes are idempotent: a key that does not exist still resolves, so
+    // callers must have checked ownership against KV metadata first.
+    async deleteFile(env, fileId) {
+        if (!env.img_r2) {
+            return { ok: false, error: 'R2 bucket binding (img_r2) is not configured' };
+        }
+
+        if (!r2Provider.ownsId(fileId)) {
+            return { ok: false, error: 'Not an R2 file id' };
+        }
+
+        try {
+            await env.img_r2.delete(fileId);
+            return { ok: true };
+        } catch (error) {
+            console.error('R2 delete error:', error.message);
+            return { ok: false, error: error.message };
+        }
+    },
+
     async fetchFile(env, request, url, fileId) {
         if (!env.img_r2) {
             return new Response('R2 bucket binding (img_r2) is not configured', { status: 500 });

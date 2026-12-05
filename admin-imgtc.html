@@ -614,7 +614,7 @@
           });
       },
       handleDelete(index, key) {
-        this.$confirm('此操作只会从后台列表删除记录，不会删除源文件；如需禁止访问请加入黑名单。是否继续?', '提示', {
+        this.$confirm('删除后该记录与源文件都会从存储中移除（旧版 Telegraph 文件无法删除源文件）；如需仅禁止访问请改用黑名单。是否继续?', '提示', {
           confirmButtonText: '确定',
           cancelButtonText: '取消',
           type: 'warning'
@@ -622,18 +622,33 @@
           fetch(`./api/manage/delete/${encodeURIComponent(key)}`, { method: 'GET', credentials: 'include' })
             .then(response => {
               if (!response.ok) throw new Error('HTTP ' + response.status);
-              const fileIndex = this.tableData.findIndex(file => file.name === key);
-              if (fileIndex !== -1) this.tableData.splice(fileIndex, 1);
-              this.updateStats();
+              return response.json().catch(() => ({}));
+            })
+            .then(result => {
+              this.removeRows([key]);
               this.$nextTick(() => {
                 if (this.currentPage > 1 && this.paginatedTableData.length === 0) {
                   this.currentPage -= 1;
                 }
               });
-              this.$message.success('记录删除成功！');
+              this.reportDeleteResult(result);
             })
             .catch(() => this.$message.error('删除失败，请检查网络连接'));
         }).catch(() => this.$message.info('已取消删除'));
+      },
+      // Removes rows and refreshes the counts; shared by single and batch delete.
+      removeRows(keys) {
+        const names = new Set(keys);
+        this.tableData = this.tableData.filter(file => !names.has(file.name));
+        this.updateStats();
+      },
+      // One toast per delete, worded for what actually happened to the source.
+      reportDeleteResult(result) {
+        if (result.sourceDeleted) {
+          this.$message.success('记录与源文件已删除');
+          return;
+        }
+        this.$message.warning(result.sourceNote || '记录已删除，但源文件未能删除');
       },
       copyToClipboardFallback(text) {
         return new Promise((resolve, reject) => {
@@ -675,35 +690,51 @@
         const selected = !this.paginatedTableData.every(file => file.selected);
         this.paginatedTableData.forEach(file => file.selected = selected);
       },
-      handleBatchDelete() {  // 批量删除记录
-        this.$confirm('此操作只会从后台列表删除这 ' + this.selectedFiles.length + ' 条记录，不会删除源文件；如需禁止访问请加入黑名单。是否继续?', '提示', {
+      handleBatchDelete() {  // 批量删除记录与源文件
+        const count = this.selectedFiles.length;
+        this.$confirm('删除后这 ' + count + ' 条记录与它们的源文件都会从存储中移除（旧版 Telegraph 文件无法删除源文件）；如需仅禁止访问请改用黑名单。是否继续?', '提示', {
           confirmButtonText: '确定',
           cancelButtonText: '取消',
           type: 'warning'
         }).then(() => {
-          const promises = this.selectedFiles.map(file => fetch(`./api/manage/delete/${encodeURIComponent(file.name)}`, { method: 'GET', credentials: 'include' }));
-
-          Promise.all(promises)
-            .then(results => {
-              results.forEach((response, index) => {
-                if (response.ok) {
-                  const fileIndex = this.tableData.findIndex(file => file.name === this.selectedFiles[index].name);
-                  if (fileIndex !== -1) {
-                    this.tableData.splice(fileIndex, 1);
-                  }
-                }
-              });
+          const names = this.selectedFiles.map(file => file.name);
+          fetch('./api/manage/delete/batch', {
+            method: 'POST',
+            credentials: 'include',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ids: names }),
+          })
+            .then(response => {
+              if (!response.ok) throw new Error('HTTP ' + response.status);
+              return response.json();
+            })
+            .then(body => {
+              const results = body.results || [];
+              const removed = results.filter(result => result.deleted).map(result => result.id);
+              this.removeRows(removed);
               this.selectedFiles = [];
-              this.updateStats();
               this.$nextTick(() => {
                 if (this.currentPage > 1 && this.paginatedTableData.length === 0) {
                   this.currentPage -= 1;
                 }
               });
-              this.$message.success('批量删除记录成功!');
+              this.reportBatchDeleteResult(results);
             })
             .catch(() => this.$message.error('批量删除失败，请检查网络连接'));
         }).catch(() => this.$message.info('已取消批量删除'));
+      },
+      // Summarises a batch: how many lost their source, how many kept it.
+      reportBatchDeleteResult(results) {
+        const kept = results.filter(result => result.deleted && !result.sourceDeleted);
+        const failed = results.filter(result => !result.deleted);
+        if (!kept.length && !failed.length) {
+          this.$message.success('已删除 ' + results.length + ' 条记录与源文件');
+          return;
+        }
+        const parts = ['已删除 ' + (results.length - failed.length) + ' 条记录'];
+        if (kept.length) parts.push(kept.length + ' 个源文件未能删除（旧版 Telegraph 文件或存储不可用）');
+        if (failed.length) parts.push(failed.length + ' 条删除失败');
+        this.$message.warning(parts.join('，'));
       },
       handleBatchCopy() {  // 批量复制链接
         const links = this.selectedFiles.map(file => {

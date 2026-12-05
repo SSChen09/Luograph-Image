@@ -1,4 +1,4 @@
-import { telegramProvider } from './telegram.js';
+import { isBotApiId, telegramProvider } from './telegram.js';
 import { r2Provider } from './r2.js';
 
 // Storage provider contract:
@@ -27,6 +27,23 @@ export function getUploadProvider(env) {
 export function getServingProvider(fileId) {
     if (r2Provider.ownsId(fileId)) {
         return r2Provider;
+    }
+
+    return telegramProvider;
+}
+
+// Returns the provider that physically stores fileId, or null when the id does
+// not belong to any provider. Deletion MUST go through this check: R2 deletes
+// are idempotent and Telegram message deletion needs the id to be a Bot API id,
+// so a forged or malformed id could otherwise remove an unrelated object.
+export function getOwningProvider(fileId) {
+    if (r2Provider.ownsId(fileId)) {
+        return r2Provider;
+    }
+
+    // Legacy Telegraph ids predate the provider contract and cannot be deleted.
+    if (!isBotApiId(fileId)) {
+        return null;
     }
 
     return telegramProvider;

@@ -134,7 +134,7 @@ Disabled by default. To enable: in the Cloudflare Pages backend, click `Settings
 
 The dashboard supports: total image count, filename search, paginated loading, online preview, rename, blacklist/whitelist management, record deletion, and grid/waterfall views. See the [Update Log](#update-log) for detailed descriptions and screenshots of each feature.
 
-Note: the dashboard "delete" action only removes the record from the list; it does not delete the source file from Telegram. To prevent a file from loading, use the blacklist feature.
+Note: the dashboard "delete" action removes both the record and its source file — R2 objects are deleted from the bucket, and Bot API uploads are removed by deleting their Telegram message. Two cases can only remove the record: **legacy Telegraph uploads have no delete API**, and **bots can only delete messages sent within the last 48 hours**, so older uploads stay. The API and dashboard say so honestly; to merely prevent a file from loading, use the blacklist feature.
 
 ### Categories
 
@@ -231,7 +231,7 @@ The response is a JSON array in the same order as the uploaded files, where `src
 [{ "src": "/file/abc123def456.png" }, { "src": "/file/def456abc123.jpg" }]
 ```
 
-With Telegram storage, the images in one request are **merged into a single album message** (up to 10 images per message) and videos are grouped 9 at a time, which cuts the number of requests and stays clear of the Bot API rate limit; other file types are sent one per message. Each file in an album gets its own numbered caption (e.g. `📄 [1/3] a.png`). If the album request fails, the files fall back to individual sends instead of failing as a batch.
+With Telegram storage, the photos and videos in one request are merged into **one album message in selection order** (up to 10 items per message; a photo over 10 MB is delivered as a document on its own); MP3/M4A audio and other files are grouped by type (up to 9 items per message), audio formats `sendAudio` does not accept are sent as documents, different media kinds never share an album, and files that fit no album are sent on their own. This cuts the number of requests and stays clear of the Bot API rate limit. Each file in an album gets its own numbered caption (e.g. `📄 [1/3] a.png`). A rate-limited or 5xx album is retried as a whole first; if it still fails, the files fall back to **sequential** individual sends instead of failing as a batch. See [telegram-album.js](functions/utils/telegram-album.js).
 
 An optional `categoryId` field can be sent to assign the file to a dashboard category. The id is the one returned by `GET /api/categories`; an unknown id returns `400` before anything is uploaded:
 
@@ -331,6 +331,22 @@ The end-to-end suite covers batch upload (including the staging area: no links u
 Ideas and code provided by Hostloc @feixiang and @乌拉擦
 
 ## Update Log
+December 5, 2026 - Deleting a record now deletes its source file
+
+- The dashboard "delete" action now removes the **source file as well**: R2 objects are deleted from the bucket, and Bot API uploads are removed with `deleteMessage` on their Telegram message
+- Legacy Telegraph files have no delete API — only their record is removed, and both the API response and the dashboard say the source is still there. The same applies to **messages older than 48 hours**, which bots are not allowed to delete (`sourceState: "too_old"`), and to a missing storage binding or a failed delete
+- The id is verified against the KV record before touching storage, so a forged id cannot remove an unrelated bucket object (R2 delete succeeds even for missing keys)
+- New batch endpoint `POST /api/manage/delete/batch` (up to 500 ids per request) returning one result per file; the waterfall dashboard's batch delete now uses it instead of one request per file
+- Delete results now carry `sourceDeleted` / `sourceState` / `sourceNote`, which the dashboard uses to say whether the source went too
+- New `test/delete-source.test.js` covers R2, Telegram and Telegraph sources plus failure fallbacks
+
+December 5, 2026 - Staging Area & Merged Telegram Uploads
+
+- The homepage batch upload gained a **staging area**: selected files queue as thumbnails with a count, total size and a "will be merged into N messages" hint, and can be removed individually or cleared before sending
+- With Telegram storage, the photos and videos of one request are **merged into one album message in selection order** (up to 10 items per message), MP3/M4A audio and other files are grouped by type (up to 9 items per message), audio formats `sendAudio` does not accept are sent as documents, and other media kinds are not mixed into the same album. A failed album falls back to sequential individual sends, and an oversized file only fails itself
+- `POST /upload` accepts several `file` fields at once and answers in request order; the batching planner and its unit tests live in `test/batch-upload.test.js`
+- The end-to-end suite covers the staging-area interactions (no stored files before sending, files leave the area afterwards)
+
 July 19, 2026 - Pluggable Storage & Review, New Homepage, Anti-Hotlinking
 
 - **Image review is now pluggable**, with a new built-in provider based on Cloudflare Workers AI (bind `AI`, no external account needed) — moderatecontent.com has stopped accepting registrations and its provider is kept for legacy keys only; review verdicts are now cached per file, so each file is reviewed at most once (#203/#196/#174/#166/#85/#49)
@@ -348,6 +364,8 @@ July 19, 2026 - Upload Protection, Short Links, and Preview Update
 - Fixed incorrect Content-Type on files stored via the Bot API, which prevented images from rendering on GitHub and other strict clients, thanks to @gynamics (#233/#305)
 - Fixed the broken rename feature in the dashboard, and refactored core functions with unit test coverage, thanks to @ytagent (#277/#304)
 - The dashboard "delete" action is now explicitly record-only and does not remove the source file from Telegram (#279)
+
+> This changed on 5 December 2026: delete now removes the source file too — see the update log above.
 
 August 15, 2025 - Dashboard Loading Performance Update
 
@@ -434,7 +452,7 @@ When the image management feature is enabled, you can manually add images to the
 ![](https://im.gurl.eu.org/file/2193409107d4f2bcd00ee.png)
 
 8. Added record deletion feature
-When the image management feature is enabled, you can manually delete image records in the backend. This only removes the item from the backend list; it does not delete the original file from Telegraph or Telegram. If the file is uploaded and loaded again later, a record may be created again. To prevent the file from loading, use the blacklist feature mentioned in point 6 above.
+When the image management feature is enabled, you can manually delete image records in the backend. In the current version this removes both the record and its source file (R2 objects directly, Bot API files by deleting their Telegram message); legacy Telegraph files have no delete API, so only the record is removed. To prevent the file from loading, use the blacklist feature mentioned in point 6 above.
 
 9. Added program running mode: Whitelist mode
 When the image management feature is enabled, in addition to the default mode, this update also adds a new running mode. In this mode, only images added to the whitelist will be loaded. Uploaded images need to be approved before they can be displayed, which prevents inappropriate images from loading to the greatest extent. To enable, please set the environment variable: WhiteList_Mode=="true"

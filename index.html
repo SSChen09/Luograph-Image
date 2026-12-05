@@ -690,6 +690,36 @@ footer a:hover { color: #fff; text-decoration: underline; text-underline-offset:
   // cannot accept a larger upload.
   var MAX_FILE_SIZE = 50 * 1024 * 1024;
 
+  // Mirrors planTelegramBatches on the server so the staged hint is not a lie:
+  // photos and videos share albums of 10, MP3/M4A audio and documents get their
+  // own albums of 9, and a file too large for an album costs one message.
+  function estimateTelegramMessages(entries) {
+    var MEDIA_MAX_ITEM = 10 * 1024 * 1024;
+    var ATTACHMENT_MAX_ITEM = 20 * 1024 * 1024;
+    var MUSIC_AUDIO = { 'audio/mpeg': 1, 'audio/mp3': 1, 'audio/mp4': 1, 'audio/m4a': 1, 'audio/x-m4a': 1 };
+    var media = 0, audio = 0, docs = 0, solo = 0;
+
+    entries.forEach(function (entry) {
+      var type = String((entry.file && entry.file.type) || '').toLowerCase();
+      // Images and videos over the album limit are not attachments: the server
+      // sends them one by one, so they cost a message each.
+      if (type.indexOf('image/') === 0 || type.indexOf('video/') === 0) {
+        if (entry.size <= MEDIA_MAX_ITEM) media += 1;
+        else solo += 1;
+        return;
+      }
+
+      if (MUSIC_AUDIO[type] && entry.size > 0 && entry.size <= ATTACHMENT_MAX_ITEM) audio += 1;
+      else if (entry.size > 0 && entry.size <= ATTACHMENT_MAX_ITEM) docs += 1;
+      else solo += 1;
+    });
+
+    var albums = Math.ceil(media / 10);
+    albums += audio < 2 ? audio : Math.ceil(audio / 9);
+    albums += docs < 2 ? docs : Math.ceil(docs / 9);
+    return albums + solo;
+  }
+
   var uploaded = [];        // { url, fileName }
   var staged = [];          // { id, file, name, size, item, state: 'staged' | 'sending' | 'sent' | 'error' }
   var sending = false;
@@ -1016,8 +1046,9 @@ footer a:hover { color: #fff; text-decoration: underline; text-underline-offset:
 
     var parts = ['共 <b>' + sendable.length + '</b> 个文件', formatSize(bytes)];
     if (sendable.length > 1) {
-      // Same batching as the server: 10 items per media group.
-      parts.push('将合并为 <b>' + Math.ceil(sendable.length / 10) + '</b> 条 Telegram 消息');
+      // Same batching as the server: photos+videos in albums of 10, audio and
+      // documents in albums of 9.
+      parts.push('将合并为 <b>' + estimateTelegramMessages(sendable) + '</b> 条 Telegram 消息');
     }
     if (oversized.length) {
       parts.push('<span style="color:var(--err)">' + oversized.length + ' 个超过 50 MB 不会上传</span>');
@@ -1084,7 +1115,7 @@ footer a:hover { color: #fff; text-decoration: underline; text-underline-offset:
       var percent = Math.round(event.loaded / event.total * 100);
       syncLanes(batch, percent, event.total, event.loaded);
       stageSummary.innerHTML = '正在上传 <b>' + batch.length + '</b> 个文件' +
-        (batch.length > 1 ? '（合并为 ' + Math.ceil(batch.length / 10) + ' 条 Telegram 消息）' : '') +
+        (batch.length > 1 ? '（合并为 ' + estimateTelegramMessages(batch) + ' 条 Telegram 消息）' : '') +
         ' · ' + byteProgress(event.loaded, event.total) + ' · ' + percent + '%';
     };
 

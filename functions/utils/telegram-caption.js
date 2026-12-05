@@ -51,11 +51,19 @@ export function buildCaption({ timestamp = Date.now(), categoryName = '', fileNa
     return truncate(lines.join('\n'), MAX_CAPTION_LENGTH);
 }
 
+// Telegram counts a caption in UTF-16 code units, not code points, so the cut
+// is made on the raw string; landing between the halves of a surrogate pair
+// would corrupt the last emoji instead of dropping it.
 function truncate(text, maxLength) {
-    const characters = Array.from(text);
-    if (characters.length <= maxLength) {
+    if (text.length <= maxLength) {
         return text;
     }
 
-    return characters.slice(0, maxLength - 1).join('') + '…';
+    let end = maxLength - 1;
+    const code = text.charCodeAt(end - 1);
+    if (code >= 0xd800 && code <= 0xdbff) {
+        end -= 1;
+    }
+
+    return text.slice(0, end) + '…';
 }

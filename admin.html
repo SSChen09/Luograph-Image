@@ -697,7 +697,7 @@
       },
       handleDelete(key) {
         console.log(key);
-        if (confirm("确认从后台列表删除该记录吗？这不会删除源文件；如需禁止访问请加入黑名单。")) {
+        if (confirm("确认删除该记录及其源文件吗？删除后文件将从存储中移除（旧版 Telegraph 文件无法删除源文件）；如需仅禁止访问请改用黑名单。")) {
           console.log("Yes")
           var requestOptions = {
             method: 'GET',
@@ -709,11 +709,16 @@
           fetch("./api/manage/delete/" + encodeURIComponent(key), requestOptions)
             .then(response => {
               if (!response.ok) throw new Error('HTTP ' + response.status);
-              return response.text();
+              return response.json().catch(() => ({}));
             })
-            .then(() => {
+            .then(result => {
               this.tableData = this.tableData.filter(item => item.name !== key);
               this.Number = this.tableData.length;
+              if (result.sourceDeleted) {
+                this.$message.success('记录与源文件已删除');
+              } else {
+                this.$message.warning(result.sourceNote || '记录已删除，但源文件未能删除');
+              }
             })
             .catch(error => { alert("An error occurred while synchronizing data with the server, please check the network connection"); console.log('error', error) });
 

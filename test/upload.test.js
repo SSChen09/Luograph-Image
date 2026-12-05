@@ -127,6 +127,109 @@ describe('upload function', function () {
     assert.strictEqual(fetchMock.calls.length, 2);
   });
 
+  it('sends images over the multipart photo limit as documents', async function () {
+    const { onRequestPost } = await import('../functions/upload.js');
+
+    fetchMock = installFetchMock(async (input, init) => {
+      assert.strictEqual(String(input), 'https://api.telegram.org/botbot-token/sendDocument');
+      assert.ok(init.body.get('document') instanceof File);
+      assert.ok(init.body.get('caption').includes('huge.png'));
+      return Response.json({
+        ok: true,
+        result: {
+          message_id: 101,
+          document: { file_id: 'huge-id' },
+        },
+      });
+    });
+
+    const big = new File([new Uint8Array(10 * 1024 * 1024 + 1)], 'huge.png', { type: 'image/png' });
+    const request = await createUploadRequest(big);
+    const res = await onRequestPost(makeContext({
+      request,
+      env: {
+        disable_telemetry: 'true',
+        TG_Bot_Token: 'bot-token',
+        TG_Chat_ID: '-100123',
+      },
+    }));
+
+    assert.strictEqual(res.status, 200);
+    assert.deepStrictEqual(JSON.parse(await res.text()), [{ src: '/file/huge-id.png' }]);
+    // A 10 MB+ photo fails outright as multipart, so it must go out as a
+    // document on the first try instead of being retried as one.
+    assert.strictEqual(fetchMock.calls.length, 1);
+  });
+
+  it('sends audio formats sendAudio rejects as documents', async function () {
+    const { onRequestPost } = await import('../functions/upload.js');
+
+    fetchMock = installFetchMock(async (input, init) => {
+      assert.strictEqual(String(input), 'https://api.telegram.org/botbot-token/sendDocument');
+      assert.ok(init.body.get('document') instanceof File);
+      assert.ok(init.body.get('caption').includes('take.wav'));
+      return Response.json({
+        ok: true,
+        result: {
+          message_id: 102,
+          document: { file_id: 'wav-id' },
+        },
+      });
+    });
+
+    const request = await createUploadRequest(new File(['RIFF'], 'take.wav', { type: 'audio/x-wav' }));
+    const res = await onRequestPost(makeContext({
+      request,
+      env: {
+        disable_telemetry: 'true',
+        TG_Bot_Token: 'bot-token',
+        TG_Chat_ID: '-100123',
+      },
+    }));
+
+    assert.strictEqual(res.status, 200);
+    assert.deepStrictEqual(JSON.parse(await res.text()), [{ src: '/file/wav-id.wav' }]);
+    // sendAudio is documented for MP3/M4A only, so the request must never be
+    // wasted on it for other audio containers.
+    assert.strictEqual(fetchMock.calls.length, 1);
+  });
+
+  it('retries rejected audio uploads as documents', async function () {
+    const { onRequestPost } = await import('../functions/upload.js');
+
+    fetchMock = installFetchMock(async (input, init, calls) => {
+      if (calls.length === 1) {
+        assert.strictEqual(String(input), 'https://api.telegram.org/botbot-token/sendAudio');
+        assert.ok(init.body.get('audio') instanceof File);
+        return Response.json({ ok: false, description: 'Bad Request: wrong file type' }, { status: 400 });
+      }
+
+      assert.strictEqual(String(input), 'https://api.telegram.org/botbot-token/sendDocument');
+      assert.ok(init.body.get('document') instanceof File);
+      return Response.json({
+        ok: true,
+        result: {
+          message_id: 103,
+          document: { file_id: 'mp3-id' },
+        },
+      });
+    });
+
+    const request = await createUploadRequest(new File(['ID3'], 'song.mp3', { type: 'audio/mpeg' }));
+    const res = await onRequestPost(makeContext({
+      request,
+      env: {
+        disable_telemetry: 'true',
+        TG_Bot_Token: 'bot-token',
+        TG_Chat_ID: '-100123',
+      },
+    }));
+
+    assert.strictEqual(res.status, 200);
+    assert.deepStrictEqual(JSON.parse(await res.text()), [{ src: '/file/mp3-id.mp3' }]);
+    assert.strictEqual(fetchMock.calls.length, 2);
+  });
+
   it('uploads non-media files with sendDocument', async function () {
     const { onRequestPost } = await import('../functions/upload.js');
 

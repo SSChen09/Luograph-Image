@@ -1,20 +1,18 @@
 import { jsonResponse } from "../../../utils/http.js";
-import { getMetadata } from "../../../utils/metadata.js";
-import { deletePrettyPath } from "../../../utils/prettylink.js";
-import { deleteShortLink } from "../../../utils/shortlink.js";
+import { deleteFileRecord } from "../../../utils/delete-file.js";
 
+// Removes the recorded file and, when the storage backend allows it, the file
+// itself: an R2 object is deleted directly and a Bot API file by deleting the
+// Telegram message that carries it. Legacy Telegraph files have no delete API —
+// their record is removed and the response says the source is still there.
 export async function onRequest(context) {
     const { env, params } = context;
 
-    const metadata = await getMetadata(env, params.id);
-    await env.img_url.delete(params.id);
+    const result = await deleteFileRecord(env, params.id);
 
-    if (metadata?.shortId) {
-        await deleteShortLink(env, metadata.shortId);
-    }
-    if (metadata?.prettyPath) {
-        await deletePrettyPath(env, metadata.prettyPath);
+    if (!result.deleted) {
+        return jsonResponse(result, { status: 500 });
     }
 
-    return jsonResponse(params.id);
+    return jsonResponse(result);
 }

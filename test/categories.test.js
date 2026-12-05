@@ -41,6 +41,13 @@ describe('categories', function () {
 
     const longCaption = buildCaption({ fileName: 'x'.repeat(2000) });
     assert.ok(Array.from(longCaption).length <= 1024);
+    // Telegram measures the limit in UTF-16 code units, so a caption full of
+    // emoji must not grow past 1024 of them either.
+    assert.ok(longCaption.length <= 1024);
+
+    const emojiCaption = buildCaption({ fileName: '😀'.repeat(600) });
+    assert.ok(emojiCaption.length <= 1024);
+    assert.strictEqual(emojiCaption, emojiCaption.toWellFormed());
   });
 
   it('normalizes optional remarks', async function () {

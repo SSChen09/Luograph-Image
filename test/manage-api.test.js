@@ -53,7 +53,7 @@ describe('manage API functions', function () {
     assert.deepStrictEqual(img_url.snapshot('cat.png').metadata, metadata);
   });
 
-  it('deletes a KV record and returns the deleted id', async function () {
+  it('deletes a Telegraph-aged KV record and reports the source cannot be deleted', async function () {
     const { onRequest } = await import('../functions/api/manage/delete/[id].js');
     const img_url = createMockKV({ 'cat.png': baseMetadata });
 
@@ -63,7 +63,11 @@ describe('manage API functions', function () {
     }));
 
     assert.strictEqual(res.status, 200);
-    assert.strictEqual(await res.text(), '"cat.png"');
+    const body = JSON.parse(await res.text());
+    assert.strictEqual(body.id, 'cat.png');
+    assert.strictEqual(body.deleted, true);
+    assert.strictEqual(body.sourceDeleted, false);
+    assert.strictEqual(body.sourceState, 'unsupported');
     assert.deepStrictEqual(img_url.operations.delete, ['cat.png']);
     assert.strictEqual(img_url.snapshot('cat.png'), undefined);
   });
