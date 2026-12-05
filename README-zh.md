@@ -28,7 +28,7 @@
 
 1. Fork 本仓库（注意：必须使用 Git 或者 Wrangler 命令行工具部署后才能正常使用，[文档](https://developers.cloudflare.com/pages/functions/get-started/#deploy-your-function)）
 
-2. 打开 Cloudflare Dashboard，进入 Pages 管理页面，选择创建项目，选择`连接到 Git 提供程序`，按照页面提示输入项目名称、选择刚 fork 的仓库，点击`部署站点`
+2. 打开 Cloudflare Dashboard，进入 Pages 管理页面，选择创建项目，选择`连接到 Git 提供程序`，按照页面提示输入项目名称、选择刚 fork 的仓库。展开`构建设置`，把`构建命令`填为 `npm install`（Functions 依赖 `@cloudflare/pages-plugin-sentry`、`@sentry/tracing`，不安装依赖会报 `Could not resolve "@cloudflare/pages-plugin-sentry"`），`构建输出目录`填 `/`，然后点击`部署站点`
 
 ![1](https://telegraph-image.pages.dev/file/8d4ef9b7761a25821d9c2.png)
 
@@ -291,7 +291,7 @@ curl -u uploader:strong-password -F "file=@/path/to/image.png" https://your.doma
 
 **部署报错 "Missing entry-point to Worker script or to assets directory"**
 
-这是因为项目被当作 Worker 部署了（例如执行了 `wrangler deploy`，或在连接仓库时选择了"Workers"）。本仓库没有 Worker 入口文件，它是一个使用文件路由 Functions 的 **Pages** 项目。请通过 `Workers 和 Pages`->`创建`-> **`Pages`** ->`连接到 Git` 部署，构建命令留空，构建输出目录填 `/`。如使用命令行，对应命令是 `wrangler pages deploy .`，而不是 `wrangler deploy`。
+这是因为项目被当作 Worker 部署了（例如执行了 `wrangler deploy`，或在连接仓库时选择了"Workers"）。本仓库没有 Worker 入口文件，它是一个使用文件路由 Functions 的 **Pages** 项目。请通过 `Workers 和 Pages`->`创建`-> **`Pages`** ->`连接到 Git` 部署，`构建命令`填 `npm install`（Functions 的 npm 依赖必须在构建时安装），构建输出目录填 `/`。如使用命令行，对应命令是 `wrangler pages deploy .`，而不是 `wrangler deploy`。
 
 **图片突然无法加载 / 上传开始失败**
 

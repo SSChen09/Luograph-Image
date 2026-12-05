@@ -28,7 +28,7 @@ English|[中文](README-zh.md)
 
 1. Fork this repository (Note: You must deploy using Git or the Wrangler CLI tool for it to work properly, [Documentation](https://developers.cloudflare.com/pages/functions/get-started/#deploy-your-function))
 
-2. Open the Cloudflare Dashboard, enter the Pages management page, select Create Project, choose `Connect to Git provider`, follow the prompts to enter the project name, select the repository you just forked, then click `Deploy site`
+2. Open the Cloudflare Dashboard, enter the Pages management page, select Create Project, choose `Connect to Git provider`, follow the prompts to enter the project name, select the repository you just forked. Expand `Build settings` and set `Build command` to `npm install` (the Functions import `@cloudflare/pages-plugin-sentry` and `@sentry/tracing`; without installing dependencies the build fails with `Could not resolve "@cloudflare/pages-plugin-sentry"`), set `Build output directory` to `/`, then click `Deploy site`
 
 ![1](https://telegraph-image.pages.dev/file/8d4ef9b7761a25821d9c2.png)
 
@@ -291,7 +291,7 @@ You can also enable automatic syncing: after forking, go to your repository's Ac
 
 **Deployment fails with "Missing entry-point to Worker script or to assets directory"**
 
-This happens when the project is deployed as a Worker instead of a Pages project (e.g. `wrangler deploy`, or picking "Workers" when connecting the repository). This repository has no Worker entry point — it is a **Pages** project using file-based Functions. Deploy it via `Workers & Pages` -> `Create` -> **`Pages`** -> `Connect to Git`, leave the build command empty, and set the build output directory to `/`. From the CLI, the equivalent is `wrangler pages deploy .`, not `wrangler deploy`.
+This happens when the project is deployed as a Worker instead of a Pages project (e.g. `wrangler deploy`, or picking "Workers" when connecting the repository). This repository has no Worker entry point — it is a **Pages** project using file-based Functions. Deploy it via `Workers & Pages` -> `Create` -> **`Pages`** -> `Connect to Git`, set the build command to `npm install` (the Functions' npm dependencies must be installed at build time), and set the build output directory to `/`. From the CLI, the equivalent is `wrangler pages deploy .`, not `wrangler deploy`.
 
 **Images stopped loading / uploads fail after a while**
 
