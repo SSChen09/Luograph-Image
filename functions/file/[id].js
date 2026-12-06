@@ -35,20 +35,20 @@ export async function onRequest(context) {
     // Allow the admin pages to directly view the image (including blacklisted
     // ones) without bypassing this check for arbitrary same-origin paths.
     if (isAdminReferer(request, url)) {
-        return withFileHeaders(response, fileId);
+        return withFileHeaders(response, fileId, env);
     }
 
     // Check if KV storage is available
     if (!env.img_url) {
         console.log("KV storage not available, returning image directly");
-        return withFileHeaders(response, fileId);  // Directly return image response, terminate execution
+        return withFileHeaders(response, fileId, env);  // Directly return image response, terminate execution
     }
 
     const metadata = await getOrCreateMetadata(env, fileId);
 
     // Handle based on ListType and Label
     if (isWhitelisted(metadata)) {
-        return withFileHeaders(response, fileId);
+        return withFileHeaders(response, fileId, env);
     } else if (isBlocked(metadata)) {
         const referer = request.headers.get('Referer');
         const redirectUrl = referer ? "https://static-res.pages.dev/teleimage/img-block-compressed.png" : `${url.origin}/block-img.html`;
@@ -72,7 +72,7 @@ export async function onRequest(context) {
     await putMetadata(env, fileId, metadata);
 
     // Return file content
-    return withFileHeaders(response, fileId);
+    return withFileHeaders(response, fileId, env);
 }
 
 // Short ids are resolved before the file URL is built, so short links work for
@@ -164,12 +164,19 @@ async function moderateFile(env, url, fileId, metadata, response) {
     return { blocked: isBlocked(metadata) };
 }
 
-function withFileHeaders(response, filename) {
+function withFileHeaders(response, filename, env) {
     const upstreamType = response.headers.get('Content-Type') || '';
     const correctedType = isUsableContentType(upstreamType) ? null : contentTypeFromFilename(filename);
     const effectiveType = correctedType || upstreamType;
     const inline = isPreviewableContent(effectiveType) || isPreviewableFilename(filename);
     const headers = new Headers(response.headers);
+
+    // FILE_CACHE_TTL is opt-in: a cached response is served without running this
+    // function, so referer checks, blocklists and moderation only see cache misses.
+    const maxAge = cacheMaxAgeSeconds(env);
+    if (maxAge > 0) {
+        headers.set('Cache-Control', `public, max-age=${maxAge}`);
+    }
 
     // Never render active content (SVG/HTML/XML) inline on our own origin, even
     // when the upstream storage hands it back with an active Content-Type.
@@ -201,6 +208,18 @@ function withFileHeaders(response, filename) {
         statusText: response.statusText,
         headers,
     });
+}
+
+// Seconds to cache a file response for. Unset, empty, non-numeric or <= 0 means
+// "do not send Cache-Control", which leaves the response uncacheable by Cloudflare.
+function cacheMaxAgeSeconds(env) {
+    const raw = String(env?.FILE_CACHE_TTL ?? '').trim();
+    if (!raw) return 0;
+
+    const seconds = Number(raw);
+    if (!Number.isFinite(seconds) || seconds <= 0) return 0;
+
+    return Math.floor(seconds);
 }
 
 function isActiveContentType(contentType) {

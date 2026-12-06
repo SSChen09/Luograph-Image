@@ -14,7 +14,7 @@
 - [获取 Telegram Bot Token 和 Chat ID](#如何获取telegram的bot_token和chat_id)
 - [配置项一览](#配置项一览)：全部环境变量与 KV 绑定
 - [功能特性](#功能特性)
-- [可选功能开启指南](#可选功能开启指南)：后台管理 / 分类管理 / 上传保护 / 短链接 / 图片审查 / 防盗链 / R2 存储 / 站点自定义 / 白名单模式 / 自定义域名
+- [可选功能开启指南](#可选功能开启指南)：后台管理 / 分类管理 / 上传保护 / 短链接 / 图片审查 / 防盗链 / R2 存储 / 站点自定义 / 白名单模式 / 自定义域名 / Cloudflare 缓存
 - [API 上传](#api-上传)
 - [使用限制与免费额度](#使用限制与免费额度)
 - [已经部署了的，如何更新？](#已经部署了的如何更新)
@@ -86,6 +86,7 @@
 | `ModerateContentApiKey` | `abc123`           | 旧版图片审查，值为 [moderatecontent.com](https://moderatecontent.com/) 的 API key。**该服务已停止新用户注册**，新部署请改用 Workers AI。 |
 | `ALLOWED_REFERERS`  | `myblog.com,*.example.com` | 防盗链：允许引用你文件的域名白名单（逗号分隔）。不设置则不限制；空 Referer（直接访问、API 客户端）和你自己的域名始终放行。 |
 | `STORAGE_PROVIDER`  | `telegram`             | 上传文件的存储后端：`telegram`（默认）或 `r2`（需绑定 `img_r2`）。每个文件都会记住自己存在哪里，切换后旧文件依然可以正常加载。 |
+| `FILE_CACHE_TTL`    | `86400`                | 让图片响应（`/file/...` 和分类美化链接 `/<类别>/<文件名>`）带上 `Cache-Control: public, max-age=N`（N 为秒数），配合 Cloudflare 缓存规则即可让图片在边缘缓存。不设置则不下发该响应头。详见[开启 Cloudflare 缓存](#开启-cloudflare-缓存)。 |
 | `SITE_NAME`         | `My Images`            | 首页顶部显示的站点名称（通过 `GET /api/config` 下发给前端）。 |
 | `SITE_TITLE`        | `My Images \| Home`    | 首页的浏览器标签页标题。 |
 | `SITE_BACKGROUND`   | `https://.../bg.jpg`   | 首页背景图 URL。 |
@@ -210,6 +211,40 @@
 
 在 pages 的自定义域里面，绑定 cloudflare 中存在的域名，在 cloudflare 托管的域名，自动会修改 dns 记录
 ![2](https://telegraph-image.pages.dev/file/29546e3a7465a01281ee2.png)
+
+### 开启 Cloudflare 缓存
+
+图片在边缘缓存后，重复访问不会再回源到 Telegram/R2，加载更快，也能减少 Telegram 的请求次数。
+
+本项目的图片有两种 URL 形式，缓存规则需要一起覆盖：
+
+| 形式 | 示例 |
+| --- | --- |
+| ID / 短链接 | `https://你的域名/file/xxx.png`、`https://你的域名/file/AbC123` |
+| 分类美化链接 | `https://你的域名/类别名/文件名`，如 `/mowt_bilibili/019.png` |
+
+1. 站点需要绑定**自定义域名**（`*.pages.dev` 不属于你的 Cloudflare 区域，无法配置缓存规则），并确保该域名在 Cloudflare 中开启了代理（橙色云朵）。
+2. 在 Pages 项目的环境变量中添加 `FILE_CACHE_TTL`，值为缓存秒数，例如 `86400`（1 天），然后重新部署。此时图片响应会带上 `Cache-Control: public, max-age=86400`。
+3. 在 Cloudflare 控制台的 `缓存` -> `Cache Rules` 中新建规则（免费版有 10 条额度），匹配表达式为：
+
+   ```
+   (starts_with(http.request.uri.path, "/file/"))
+   or (http.request.uri.path.extension in {"png" "jpg" "jpeg" "gif" "webp" "avif" "bmp" "svg" "ico" "mp4" "webm" "mov" "m4v" "mp3" "ogg" "wav" "m4a" "pdf"})
+   ```
+
+   第二行按**文件扩展名**匹配：`http.request.uri.path.extension` 是路径最后一段的扩展名（已转小写、不含点，没有扩展名时为空），所以所有分类的美化链接都会被覆盖，以后新增分类也不用回来改规则。如果只想给某一个分类开缓存，把它换成 `or (starts_with(http.request.uri.path, "/类别名/"))` 即可；两种写法也可以共存。也可以直接按图片域名匹配，但要留意下面第 2 条。
+
+   对应地，扩展名匹配会让 `/assets/xxx.png`、`/favicon.ico` 之类的静态资源也具备缓存资格；因为边缘 TTL 选`遵循源站`，它们自身的 `Cache-Control`（通常是 `max-age=0`）仍然生效，不会造成问题。不要为了省事用 `wildcard "/*"` 之类的整站匹配。
+4. 规则动作：缓存资格选 `符合缓存条件`（Eligible for cache），边缘 TTL 选 `遵循源站`（即使用上面的 `FILE_CACHE_TTL`），浏览器 TTL 也选 `遵循源站`。
+5. 验证：`curl -I https://你的域名/file/文件名` 或 `curl -I https://你的域名/类别名/文件名`，返回头里出现 `cf-cache-status: HIT`（首次为 `MISS`，之后变 `HIT`）即表示命中。
+
+注意事项：
+
+- 命中缓存时请求不会进入 Pages Functions，`ALLOWED_REFERERS`（防盗链）、`WhiteList_Mode`、黑名单和图片审查都只对回源请求生效。依赖这些功能时请设置较短的 TTL，或接受首次回源后的判定结果。
+- **不建议**把整个域名都设为`符合缓存条件`：边缘 TTL 选`遵循源站`时，没有 `Cache-Control` 的 200 响应会按 Cloudflare 默认策略缓存（约 2 小时），可能把 HTML 页面或部分 JSON 接口一起缓存。
+- 用上面的扩展名写法时，新增分类无需改动规则；但如果美化链接的文件名没有扩展名（例如 `/分类/abc`），这类链接不会被扩展名条件匹配，需要单独补一条 `or starts_with(..., "/分类/")`。
+- 删除或拉黑图片**不会**自动清除已经缓存到边缘的副本，需要在 Cloudflare 控制台按 URL 或前缀清除缓存。
+- 图片 ID 随机且内容不变，所以 TTL 可以设置得比较长。
 
 ## API 上传
 

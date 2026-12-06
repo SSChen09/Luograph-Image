@@ -14,7 +14,7 @@ English|[中文](README-zh.md)
 - [How to Obtain Telegram Bot Token and Chat ID](#how-to-obtain-telegram-bot_token-and-chat_id)
 - [Configuration Reference](#configuration-reference): all environment variables and the KV binding
 - [Features](#features)
-- [Optional Features Guide](#optional-features-guide): dashboard / categories / upload protection / short links / image review / anti-hotlinking / R2 storage / site customization / whitelist mode / custom domain
+- [Optional Features Guide](#optional-features-guide): dashboard / categories / upload protection / short links / image review / anti-hotlinking / R2 storage / site customization / whitelist mode / custom domain / Cloudflare caching
 - [Upload API](#upload-api)
 - [Limitations and Free Quotas](#limitations-and-free-quotas)
 - [How to Update if Already Deployed?](#how-to-update-if-already-deployed)
@@ -86,6 +86,7 @@ Optional environment variables (enable features as needed, see the [Optional Fea
 | `ModerateContentApiKey` | `abc123`              | Legacy image review via [moderatecontent.com](https://moderatecontent.com/). **The service has stopped accepting new registrations** — new deployments should use Workers AI instead. |
 | `ALLOWED_REFERERS`  | `myblog.com,*.example.com` | Anti-hotlinking: comma-separated list of hostnames allowed to embed your files. Unset = no restriction. Empty referers (direct visits, API clients) and your own domain are always allowed. |
 | `STORAGE_PROVIDER`  | `telegram`                | Where uploaded files are stored: `telegram` (default) or `r2` (requires the `img_r2` binding). Files remain readable regardless of the current setting — each file remembers where it lives. |
+| `FILE_CACHE_TTL`    | `86400`                   | Makes image responses (`/file/...` and pretty `/<category>/<name>` links) send `Cache-Control: public, max-age=N` (N in seconds), which lets Cloudflare cache images at the edge when combined with a Cache Rule. Unset = the header is not sent. See [Enable Cloudflare Caching](#enable-cloudflare-caching). |
 | `SITE_NAME`         | `My Images`               | Site name shown in the homepage header (served to the frontend via `GET /api/config`). |
 | `SITE_TITLE`        | `My Images \| Home`       | Browser tab title of the homepage.                                                    |
 | `SITE_BACKGROUND`   | `https://.../bg.jpg`      | Background image URL for the homepage.                                                |
@@ -210,6 +211,40 @@ With the image management feature enabled, set the environment variable `WhiteLi
 
 In the custom domain section of Pages, bind a domain name that exists in Cloudflare. For domain names hosted in Cloudflare, DNS records will be automatically modified
 ![2](https://telegraph-image.pages.dev/file/29546e3a7465a01281ee2.png)
+
+### Enable Cloudflare Caching
+
+Once an image is cached at the edge, repeat visits no longer hit Telegram/R2 — pages load faster and Telegram sees fewer requests.
+
+Images have two URL shapes, and the cache rule must cover both:
+
+| Shape | Example |
+| --- | --- |
+| ID / short link | `https://your-domain/file/xxx.png`, `https://your-domain/file/AbC123` |
+| Pretty category link | `https://your-domain/<category>/<name>`, e.g. `/mowt_bilibili/019.png` |
+
+1. The site needs a **custom domain** (`*.pages.dev` is not part of your Cloudflare zone, so you cannot attach Cache Rules to it), with the DNS record proxied (orange cloud).
+2. Add the `FILE_CACHE_TTL` environment variable to the Pages project, in seconds, e.g. `86400` (1 day), then redeploy. Image responses now carry `Cache-Control: public, max-age=86400`.
+3. In the Cloudflare dashboard go to `Caching` -> `Cache Rules` and create a rule (the free plan includes 10) with this expression:
+
+   ```
+   (starts_with(http.request.uri.path, "/file/"))
+   or (http.request.uri.path.extension in {"png" "jpg" "jpeg" "gif" "webp" "avif" "bmp" "svg" "ico" "mp4" "webm" "mov" "m4v" "mp3" "ogg" "wav" "m4a" "pdf"})
+   ```
+
+   The second line matches on **file extension**: `http.request.uri.path.extension` is the lowercased extension of the last path segment, without the dot (`""` when there is none), so pretty links of *every* category are covered and new categories need no rule change. To cache only one category, replace it with `or (starts_with(http.request.uri.path, "/<category>/"))`; both forms can also be combined. Matching on the whole image hostname also works, but read note 2 below first.
+
+   Extension matching also makes static assets such as `/assets/xxx.png` or `/favicon.ico` cache-eligible; since edge TTL is `Respect origin`, their own `Cache-Control` (usually `max-age=0`) still applies, so this is harmless. Do not use a catch-all like `wildcard "/*"` instead.
+4. Rule action: cache eligibility `Eligible for cache`, edge TTL `Respect origin` (so `FILE_CACHE_TTL` is used), browser TTL `Respect origin`.
+5. Verify with `curl -I https://your-domain/file/xxx.jpg` or `curl -I https://your-domain/<category>/xxx.jpg` — a `cf-cache-status: HIT` response header (after the first `MISS`) means the image was served from cache.
+
+Notes:
+
+- Cache hits do not run the Pages Function, so `ALLOWED_REFERERS` (anti-hotlinking), `WhiteList_Mode`, the blocklist and image review only apply to requests that reach the origin. Pick a short TTL if you rely on them, or accept the verdict made on the first origin request.
+- Do **not** mark the entire hostname as `Eligible for cache`: with edge TTL `Respect origin`, any 200 response without a `Cache-Control` header falls back to Cloudflare's default TTL (about 2 hours), which can cache the HTML shell or some JSON endpoints.
+- With the extension-based expression, new categories need no rule change. If a pretty link has no file extension (e.g. `/category/abc`), it is not covered by the extension condition — add `or starts_with(..., "/category/")` for it.
+- Deleting or blocking an image does **not** purge the edge copy — purge by URL or prefix in the Cloudflare dashboard.
+- Image ids are random and their content never changes, so a long TTL is safe.
 
 ## Upload API
 
