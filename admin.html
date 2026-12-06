@@ -8,24 +8,25 @@
   <!-- import CSS -->
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/element-ui@2.15.3/lib/theme-chalk/index.css"
     integrity="sha256-ghr1zmXTODLKl1HULQd6fq1MIe7m3FJiNTOCT8sddLM=" crossorigin="anonymous">
+  <link rel="stylesheet" href="/site-background.css">
   <style>
     :root {
-      --accent: #0b8ff0;
-      --accent-strong: #0077d4;
-      --accent-soft: rgba(11, 143, 240, .1);
-      --ink: #142033;
-      --body: #55637a;
-      --muted: #7c8ba0;
-      --line: #e8edf3;
-      --card: rgba(255, 255, 255, .985);
-      --shadow-lg: 0 30px 80px -24px rgba(8, 20, 40, .5), 0 8px 24px -14px rgba(8, 20, 40, .22);
+      --accent: #3a6ea5;
+      --accent-strong: #2c5a88;
+      --accent-soft: rgba(58, 110, 165, .12);
+      --ink: #1b2735;
+      --body: #4b5a6d;
+      --muted: #68778b;
+      --line: rgba(18, 35, 55, .14);
+      --card: rgba(255, 255, 255, .64);
+      --shadow-lg: 0 26px 60px -38px rgba(4, 10, 20, .75), 0 1px 0 rgba(255, 255, 255, .6) inset;
     }
 
     * { box-sizing: border-box; }
 
     html {
       min-height: 100%;
-      background: #08111d;
+      background: #0b1424;
     }
 
     body {
@@ -34,38 +35,20 @@
       color: var(--body);
       font-family: "Inter", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
       -webkit-font-smoothing: antialiased;
-      background:
-        radial-gradient(1000px 600px at 12% -10%, rgba(16, 150, 255, .24), transparent 60%),
-        radial-gradient(800px 500px at 100% 0%, rgba(110, 200, 255, .12), transparent 55%),
-        linear-gradient(180deg, #07111f 0%, #0b1728 50%, #08111d 100%);
-      background-attachment: fixed;
-    }
-
-    body::before {
-      content: "";
-      position: fixed;
-      inset: 0;
-      z-index: 0;
-      pointer-events: none;
-      background-image:
-        linear-gradient(rgba(255, 255, 255, .035) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(255, 255, 255, .035) 1px, transparent 1px);
-      background-size: 46px 46px;
-      -webkit-mask-image: radial-gradient(900px 520px at 50% 0%, #000 0%, transparent 80%);
-      mask-image: radial-gradient(900px 520px at 50% 0%, #000 0%, transparent 80%);
+      background: transparent;
     }
 
     a { color: inherit; }
 
-    #app { min-height: 100vh; position: relative; }
+    #app { min-height: 100vh; position: relative; z-index: 1; }
 
     .admin-page {
       position: relative;
       z-index: 1;
-      width: min(1440px, 100%);
+      width: min(1180px, 100%);
       min-height: 100vh;
       margin: 0 auto;
-      padding: 22px clamp(16px, 3vw, 36px) 30px;
+      padding: 22px clamp(16px, 3vw, 40px) 30px;
       display: flex;
       flex-direction: column;
     }
@@ -447,6 +430,120 @@
       .category-dialog .el-dialog__body { padding: 12px 18px 20px; }
     }
 
+    /* ---- glass / editorial refresh ---- */
+    .admin-topbar { padding: 2px 0 16px; }
+    .brand { font-size: 14px; font-weight: 700; letter-spacing: 0; text-shadow: none; }
+    .brand .mark {
+      width: 32px; height: 32px; border-radius: 9px;
+      background: rgba(255, 255, 255, .14);
+      border: 1px solid rgba(255, 255, 255, .24);
+      box-shadow: none;
+      -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+    }
+    .brand-sub { color: rgba(255, 255, 255, .5); font-weight: 500; letter-spacing: .04em; }
+    .top-link {
+      padding: 8px 11px; color: rgba(240, 246, 252, .82);
+      border-radius: 8px; border-color: rgba(255, 255, 255, .18);
+      background: rgba(12, 22, 36, .18);
+      -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+    }
+    .top-link:hover { transform: none; background: rgba(255, 255, 255, .14); border-color: rgba(255, 255, 255, .28); }
+    .logout-btn.el-button { border-radius: 8px; background: rgba(12, 22, 36, .18); }
+
+    .admin-hero { margin: 14px 0 22px; }
+    .eyebrow {
+      margin-bottom: 8px; color: rgba(226, 238, 250, .62);
+      font-size: 10px; font-weight: 600; letter-spacing: .08em;
+    }
+    .admin-hero h1 {
+      font-size: clamp(28px, 3vw, 38px); font-weight: 700;
+      letter-spacing: -.02em; text-shadow: 0 2px 20px rgba(0, 0, 0, .24);
+    }
+    .admin-hero p { margin-top: 8px; color: rgba(230, 240, 250, .68); font-size: 13px; }
+    .hero-stats {
+      gap: 0; border: 1px solid rgba(255, 255, 255, .16); border-radius: 10px;
+      background: rgba(10, 20, 34, .18); overflow: hidden;
+      -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+    }
+    .stat { min-width: 96px; padding: 10px 16px; border: 0; border-radius: 0; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+    .stat + .stat { border-left: 1px solid rgba(255, 255, 255, .14); }
+    .stat strong { font-size: 20px; font-weight: 700; }
+    .stat span { color: rgba(255, 255, 255, .52); letter-spacing: .02em; }
+
+    .panel {
+      padding: 18px;
+      border: 1px solid rgba(255, 255, 255, .55);
+      border-radius: 16px;
+      background: linear-gradient(180deg, rgba(255, 255, 255, .70), rgba(255, 255, 255, .56));
+      box-shadow: var(--shadow-lg);
+      -webkit-backdrop-filter: blur(22px) saturate(135%); backdrop-filter: blur(22px) saturate(135%);
+    }
+    .panel-head h2 { font-size: 16px; font-weight: 700; letter-spacing: 0; }
+    .panel-count {
+      padding: 4px 8px; border-radius: 4px; font-weight: 600;
+      color: var(--body); background: rgba(255, 255, 255, .42);
+      border: 1px solid rgba(18, 35, 55, .12);
+    }
+    .toolbar { margin: 16px 0 12px; }
+    .table-wrap { border-radius: 8px; }
+    .thumb-img, .thumb-video { border-radius: 6px; background: rgba(255, 255, 255, .3); }
+    .file-name { font-weight: 600; }
+    .admin-footer { color: rgba(255, 255, 255, .42); }
+
+    /* Element UI, tuned down: solid accent, small radii, translucent surfaces. */
+    .el-button { border-radius: 6px; font-weight: 600; }
+    .el-button--primary { border: 0; background: var(--accent); box-shadow: 0 1px 2px rgba(10, 25, 45, .18), 0 10px 22px -18px rgba(10, 25, 45, .55); }
+    .el-button--primary:hover, .el-button--primary:focus { background: var(--accent-strong); }
+    .el-button--default { color: var(--body); border-color: rgba(18, 35, 55, .16); background: rgba(255, 255, 255, .40); }
+    .el-button--default:hover, .el-button--default:focus { color: var(--ink); border-color: rgba(18, 35, 55, .26); background: rgba(255, 255, 255, .62); }
+    .el-button--danger.is-plain { color: #b83c42; border-color: rgba(201, 70, 75, .25); background: rgba(201, 70, 75, .06); }
+    .el-button--danger.is-plain:hover { color: #9c2f36; border-color: rgba(201, 70, 75, .4); background: rgba(201, 70, 75, .10); }
+
+    .el-input__inner, .el-textarea__inner {
+      color: var(--ink); border-color: rgba(18, 35, 55, .15); border-radius: 6px;
+      background: rgba(255, 255, 255, .40);
+    }
+    .el-input__inner:hover, .el-textarea__inner:hover { border-color: rgba(18, 35, 55, .24); }
+    .el-input__inner:focus, .el-textarea__inner:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+    .el-select-dropdown, .el-dropdown-menu, .el-popover {
+      border: 1px solid rgba(255, 255, 255, .55); border-radius: 8px;
+      background: rgba(255, 255, 255, .82);
+      box-shadow: 0 18px 40px -24px rgba(8, 20, 40, .45);
+      -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px);
+    }
+    .el-select-dropdown__item.selected { color: var(--accent-strong); }
+
+    .record-table, .record-table tr, .record-table th, .record-table td,
+    .record-table .el-table__header-wrapper, .record-table .el-table__body-wrapper {
+      background: transparent;
+    }
+    .record-table .el-table__header-wrapper th {
+      color: var(--body); font-size: 11px; font-weight: 600; letter-spacing: 0;
+      background: rgba(255, 255, 255, .32);
+    }
+    .record-table .el-table__body-wrapper td { border-bottom: 1px solid rgba(18, 35, 55, .08); }
+    .record-table .el-table__row:hover > td { background: rgba(255, 255, 255, .38) !important; }
+    .record-table::before { display: none; }
+
+    .el-tag { border-radius: 4px; font-weight: 600; }
+    .el-tag--light { border: 0; }
+    .el-message { border-radius: 8px; }
+
+    .category-dialog.el-dialog {
+      border-radius: 12px; overflow: hidden;
+      background: rgba(255, 255, 255, .84);
+      box-shadow: 0 30px 80px -30px rgba(5, 12, 24, .6);
+      -webkit-backdrop-filter: blur(28px) saturate(140%); backdrop-filter: blur(28px) saturate(140%);
+    }
+    .category-dialog .el-dialog__title { font-size: 17px; font-weight: 700; }
+    .v-modal { background: rgba(5, 10, 18, .55); }
+
+    @media (max-width: 760px) {
+      .panel { padding: 14px; border-radius: 14px; }
+      .stat { padding: 9px 12px; }
+      .admin-hero h1 { font-size: 26px; }
+    }
+
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { transition: none !important; animation: none !important; }
     }
@@ -455,6 +552,9 @@
 </head>
 
 <body>
+  <div id="backdrop"></div>
+  <div id="tint"></div>
+  <script src="/site-background.js"></script>
   <div id="app" class="admin-app">
     <div class="admin-page">
       <header class="admin-topbar">
@@ -481,7 +581,7 @@
 
       <section class="admin-hero">
         <div>
-          <span class="eyebrow">CONTROL PANEL</span>
+          <span class="eyebrow">Telegraph-Image · 管理后台</span>
           <h1>图片管理</h1>
           <p>查看、分类与维护已上传的文件，分类会同步到公开上传页。</p>
         </div>
@@ -618,6 +718,16 @@
       <footer class="admin-footer">Telegraph-Image · 管理后台</footer>
     </div>
   </div>
+  <script>
+    // Same site config the shared background uses: keep the brand and tab title
+    // in sync with SITE_NAME without a second request.
+    (window.__siteConfig || Promise.resolve(null)).then(function (config) {
+      if (!config || !config.siteName) return;
+      var name = document.querySelector('.brand-name');
+      if (name) name.textContent = config.siteName;
+      document.title = config.siteName + ' | 管理后台';
+    });
+  </script>
 </body>
 <!-- import Vue before Element -->
 <script src="https://cdn.jsdelivr.net/npm/vue@2.6.14/dist/vue.min.js"

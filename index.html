@@ -5,22 +5,23 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="免费图床，基于 Cloudflare Pages 的图片上传工具">
 <link rel="icon" type="image/x-icon" href="/favicon.ico">
+<link rel="stylesheet" href="/site-background.css">
 <title>Telegraph-Image | 免费图床</title>
 <style>
 :root {
-  --accent: #0b8ff0;
-  --accent-strong: #0077d4;
-  --accent-soft: rgba(11, 143, 240, .1);
-  --ink: #142033;
-  --body: #55637a;
-  --muted: #7c8ba0;
-  --line: #e8edf3;
-  --ok: #12b886;
-  --err: #e5484d;
-  --card: rgba(255, 255, 255, .97);
-  --shadow-lg: 0 30px 80px -24px rgba(8, 20, 40, .45), 0 8px 24px -14px rgba(8, 20, 40, .2);
+  --accent: #3a6ea5;
+  --accent-strong: #2c5a88;
+  --accent-soft: rgba(58, 110, 165, .12);
+  --ink: #1b2735;
+  --body: #4b5a6d;
+  --muted: #68778b;
+  --line: rgba(18, 35, 55, .14);
+  --ok: #1f9d7a;
+  --err: #c9464b;
+  --card: rgba(255, 255, 255, .58);
+  --shadow-lg: 0 24px 60px -34px rgba(3, 10, 20, .7), 0 4px 16px -12px rgba(3, 10, 20, .35);
   --shadow-sm: 0 1px 2px rgba(16, 30, 54, .06), 0 8px 24px -16px rgba(16, 30, 54, .25);
-  --radius: 24px;
+  --radius: 16px;
 }
 * { box-sizing: border-box; }
 html, body { height: 100%; }
@@ -31,51 +32,27 @@ body {
   color: var(--body);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  background: #0b1424;
+  background: transparent;
 }
 button, input, select, textarea { font-family: inherit; }
 [hidden] { display: none !important; }
 
-/* ---- wallpaper slideshow (kept from the original 30s cycle) ---- */
-#backdrop { position: fixed; inset: 0; z-index: -3; overflow: hidden; background: #0b1424; }
-#backdrop figure {
-  position: absolute; inset: 0; margin: 0;
-  background-size: cover; background-position: center; background-repeat: no-repeat;
-  opacity: 0; will-change: opacity;
-  animation: wallpaper 30s linear infinite;
-  backface-visibility: hidden;
-}
-@keyframes wallpaper {
-  0%   { opacity: 0 }
-  3%   { opacity: 1 }
-  20%  { opacity: 1 }
-  28%  { opacity: 0 }
-  100% { opacity: 0 }
-}
-#tint {
-  position: fixed; inset: 0; z-index: -2; pointer-events: none;
-  background:
-    radial-gradient(1100px 620px at 14% 0%, rgba(11, 143, 240, .28), transparent 62%),
-    radial-gradient(900px 540px at 100% 100%, rgba(255, 150, 120, .18), transparent 58%),
-    linear-gradient(180deg, rgba(6, 14, 28, .62) 0%, rgba(6, 14, 28, .4) 42%, rgba(6, 14, 28, .68) 100%);
-}
-@media (prefers-reduced-motion: reduce) {
-  #backdrop figure { animation: none; }
-  #backdrop figure:first-child { opacity: 1; }
-}
-
 /* ---- page frame ---- */
+/* The whole page is designed to fit one viewport: vertical rhythm is derived
+   from vh, and the two cards split the space that the header/hero leave over.
+   Nothing on the page itself scrolls; only the file lists scroll internally. */
 .page {
   width: min(1180px, 100%);
-  min-height: 100vh;
+  height: 100vh;
+  height: 100dvh;
   margin: 0 auto;
-  padding: 24px clamp(18px, 4vw, 40px) 26px;
+  padding: clamp(10px, 2.2vh, 24px) clamp(16px, 4vw, 40px) clamp(8px, 1.8vh, 26px);
   display: flex;
   flex-direction: column;
 }
 
 /* ---- top bar ---- */
-.topbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.topbar { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .brand {
   display: inline-flex; align-items: center; gap: 10px;
   color: #fff; text-decoration: none; font-size: 15px; font-weight: 800;
@@ -107,10 +84,10 @@ button, input, select, textarea { font-family: inherit; }
 .icon { width: 14px; height: 14px; flex: none; display: block; }
 
 /* ---- hero ---- */
-.hero { text-align: center; padding: clamp(40px, 7vw, 74px) 0 30px; }
+.hero { flex: none; text-align: center; padding: clamp(12px, 4vh, 64px) 0 clamp(10px, 2.6vh, 28px); }
 .eyebrow {
   display: inline-flex; align-items: center; gap: 8px;
-  padding: 7px 12px; border-radius: 999px;
+  padding: clamp(5px, .7vh, 7px) 12px; border-radius: 999px;
   color: #d9efff; background: rgba(255, 255, 255, .08);
   border: 1px solid rgba(255, 255, 255, .16);
   font-size: 10px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase;
@@ -121,16 +98,16 @@ button, input, select, textarea { font-family: inherit; }
   box-shadow: 0 0 0 4px rgba(95, 224, 192, .15);
 }
 .hero h1 {
-  margin: 18px 0 10px;
-  color: #fff; font-size: clamp(30px, 4.4vw, 46px); line-height: 1.18;
+  margin: clamp(8px, 1.6vh, 18px) 0 clamp(5px, 1vh, 10px);
+  color: #fff; font-size: clamp(26px, min(4.4vw, 5.2vh), 46px); line-height: 1.18;
   letter-spacing: -.025em; font-weight: 800;
   text-shadow: 0 3px 28px rgba(0, 0, 0, .25);
 }
 .hero p {
   max-width: 570px; margin: 0 auto;
-  color: rgba(228, 240, 255, .78); font-size: 14px; line-height: 1.8;
+  color: rgba(228, 240, 255, .78); font-size: clamp(12px, 1.5vh, 14px); line-height: 1.7;
 }
-.hero-tags { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 18px; }
+.hero-tags { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: clamp(8px, 1.6vh, 18px); }
 .hero-tags span {
   padding: 6px 11px; border-radius: 999px;
   color: rgba(235, 247, 255, .82); font-size: 11px; font-weight: 600;
@@ -140,11 +117,12 @@ button, input, select, textarea { font-family: inherit; }
 }
 
 /* ---- workspace ---- */
-.main { flex: 1; width: 100%; }
+.main { flex: 1 1 auto; min-height: 0; width: 100%; display: flex; flex-direction: column; }
 .workspace {
+  flex: 1 1 auto; min-height: 0;
   width: 100%; display: grid;
   grid-template-columns: minmax(0, .94fr) minmax(0, 1.06fr);
-  gap: 22px; align-items: start;
+  gap: clamp(12px, 2vh, 22px); align-items: stretch;
   animation: rise .45s ease both;
 }
 @keyframes rise {
@@ -160,8 +138,8 @@ button, input, select, textarea { font-family: inherit; }
 }
 
 /* ---- upload panel ---- */
-.upload-card { padding: 22px; display: flex; flex-direction: column; gap: 17px; }
-.card-head { display: flex; align-items: flex-start; gap: 12px; }
+.upload-card { min-height: 0; padding: clamp(12px, 2.2vh, 22px); display: flex; flex-direction: column; gap: clamp(8px, 1.6vh, 17px); }
+.card-head { flex: none; display: flex; align-items: flex-start; gap: 12px; }
 .step {
   width: 32px; height: 32px; border-radius: 10px; flex: none;
   display: grid; place-items: center;
@@ -174,12 +152,13 @@ button, input, select, textarea { font-family: inherit; }
   margin: 0; color: var(--ink); font-size: 15px; font-weight: 750; letter-spacing: .1px;
 }
 .card-head p, .results-title p {
-  margin: 4px 0 0; color: var(--muted); font-size: 12px; line-height: 1.5;
+  margin: 3px 0 0; color: var(--muted); font-size: 12px; line-height: 1.45;
 }
 #dropzone {
   position: relative; overflow: hidden;
-  display: flex; flex-direction: column; align-items: center; gap: 12px;
-  padding: 26px 18px 22px; text-align: center; cursor: pointer;
+  flex: 1 1 auto; min-height: 132px; justify-content: center;
+  display: flex; flex-direction: column; align-items: center; gap: clamp(6px, 1.1vh, 12px);
+  padding: clamp(12px, 2.4vh, 26px) 18px clamp(10px, 2vh, 22px); text-align: center; cursor: pointer;
   border: 1.5px dashed #cfdbe8; border-radius: 18px;
   background: radial-gradient(120% 100% at 50% 0%, #f6fbff 0%, #fff 68%);
   transition: border-color .2s, background .2s, box-shadow .2s, transform .2s;
@@ -195,14 +174,15 @@ button, input, select, textarea { font-family: inherit; }
   transform: translateY(-1px);
 }
 .ring {
-  width: 76px; height: 76px; border-radius: 22px; flex: none;
+  width: clamp(46px, 7vh, 76px); height: clamp(46px, 7vh, 76px);
+  border-radius: clamp(14px, 2.2vh, 22px); flex: none;
   display: grid; place-items: center;
   background: linear-gradient(145deg, #e9f7ff, #d5efff);
   border: 1px solid #c4e6ff;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .95), 0 12px 26px -16px rgba(11, 143, 240, .55);
   animation: float 4.6s ease-in-out infinite;
 }
-.ring svg { width: 44px; height: 44px; }
+.ring svg { width: 58%; height: 58%; }
 @keyframes float {
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(-5px); }
@@ -211,10 +191,10 @@ button, input, select, textarea { font-family: inherit; }
   .ring { animation: none; }
   .workspace { animation: none; }
 }
-.hint { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.7; }
+.hint { margin: 0; color: var(--muted); font-size: clamp(11px, 1.4vh, 12px); line-height: 1.55; }
 .hint b {
-  display: block; margin-bottom: 3px; color: var(--ink);
-  font-size: 15px; font-weight: 750; letter-spacing: .1px;
+  display: block; margin-bottom: 2px; color: var(--ink);
+  font-size: clamp(13px, 1.8vh, 15px); font-weight: 750; letter-spacing: .1px;
 }
 .formats {
   display: flex; flex-wrap: wrap; justify-content: center; gap: 5px;
@@ -249,15 +229,15 @@ button, input, select, textarea { font-family: inherit; }
 #file-input { display: none; }
 
 /* category + remark fields */
-.upload-options { display: grid; grid-template-columns: minmax(0, .88fr) minmax(0, 1.12fr); gap: 12px; }
-.field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.upload-options { flex: none; display: grid; grid-template-columns: minmax(0, .88fr) minmax(0, 1.12fr); gap: 12px; }
+.field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
 .field label {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
   color: #6b7a90; font-size: 11px; font-weight: 700; letter-spacing: .03em;
 }
 .field label em { font-style: normal; font-weight: 500; color: #a6b1bf; }
 .field select, .field input {
-  width: 100%; height: 42px; padding: 0 12px;
+  width: 100%; height: clamp(34px, 4.4vh, 42px); padding: 0 12px;
   color: var(--ink); font-size: 13px;
   background: #f8fbfd; border: 1px solid #e0e7ef; border-radius: 12px;
   transition: border-color .16s, box-shadow .16s, background .16s;
@@ -282,7 +262,7 @@ button, input, select, textarea { font-family: inherit; }
 .upload-note .icon { width: 13px; height: 13px; margin-top: 1px; color: #9aa8b8; }
 
 /* ---- staging area (待传区) ---- */
-.stage { display: flex; flex-direction: column; gap: 9px; }
+.stage { flex: none; display: flex; flex-direction: column; gap: clamp(6px, 1vh, 9px); }
 .stage-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .stage-title {
   display: flex; align-items: center; gap: 6px;
@@ -296,7 +276,7 @@ button, input, select, textarea { font-family: inherit; }
 .stage-title .stage-count[data-empty] { color: #a3adbb; background: #f1f5f9; }
 .stage-actions { display: flex; align-items: center; gap: 6px; }
 .link-btn {
-  border: 0; cursor: pointer; padding: 5px 8px; border-radius: 8px;
+  border: 0; cursor: pointer; padding: 4px 8px; border-radius: 8px;
   color: #6b7a90; background: transparent;
   font-size: 11px; font-weight: 650;
   transition: background .15s, color .15s;
@@ -304,8 +284,8 @@ button, input, select, textarea { font-family: inherit; }
 .link-btn:hover { color: var(--accent-strong); background: var(--accent-soft); }
 .link-btn[hidden] { display: none; }
 #staged-list {
-  display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px;
-  max-height: 268px; overflow-y: auto; padding: 1px;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 7px;
+  max-height: min(268px, 19vh); overflow-y: auto; padding: 1px;
   scrollbar-width: thin; scrollbar-color: #d7e2ec transparent;
 }
 #staged-list[hidden] { display: none; }
@@ -375,9 +355,10 @@ button, input, select, textarea { font-family: inherit; }
 }
 
 /* ---- results panel ---- */
-.results-card { display: flex; flex-direction: column; overflow: hidden; min-height: 520px; }
+.results-card { display: flex; flex-direction: column; overflow: hidden; min-height: 0; }
 .results-head {
-  padding: 22px 22px 16px; display: flex; align-items: flex-start;
+  flex: none; padding: clamp(12px, 2.2vh, 22px) clamp(14px, 2.2vh, 22px) clamp(10px, 1.6vh, 16px);
+  display: flex; align-items: flex-start;
   justify-content: space-between; gap: 14px; border-bottom: 1px solid var(--line);
 }
 .results-title { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
@@ -388,9 +369,9 @@ button, input, select, textarea { font-family: inherit; }
   font-variant-numeric: tabular-nums; white-space: nowrap;
 }
 #queue {
-  flex: 1; overflow-y: auto; padding: 14px 16px;
+  flex: 1 1 auto; overflow-y: auto; padding: 14px 16px;
   display: flex; flex-direction: column; gap: 8px;
-  min-height: 250px; max-height: 420px;
+  min-height: 0;
   scrollbar-width: thin; scrollbar-color: #d7e2ec transparent;
 }
 #queue:empty { justify-content: center; align-items: center; }
@@ -476,8 +457,8 @@ button, input, select, textarea { font-family: inherit; }
 .tabs button:hover { color: var(--ink); }
 .tabs button.active { color: var(--accent-strong); background: #fff; box-shadow: 0 1px 3px rgba(16, 30, 54, .12); }
 #link-output {
-  display: block; width: 100%; height: 82px; max-height: 180px;
-  padding: 10px 12px; resize: vertical;
+  display: block; width: 100%; height: clamp(56px, 8vh, 82px); max-height: 180px;
+  padding: 8px 12px; resize: vertical;
   color: #45536a; background: #fff; border: 1px solid #e4eaf1; border-radius: 12px;
   font: 11px/1.75 ui-monospace, SFMono-Regular, Consolas, monospace;
   white-space: pre; overflow: auto;
@@ -500,8 +481,9 @@ button, input, select, textarea { font-family: inherit; }
 
 /* ---- footer + toast ---- */
 footer {
+  flex: none;
   display: flex; flex-wrap: wrap; justify-content: center; gap: 6px;
-  padding-top: 24px; color: rgba(225, 238, 252, .62); font-size: 11px;
+  padding-top: clamp(8px, 1.6vh, 24px); color: rgba(225, 238, 252, .62); font-size: 11px;
 }
 footer a { color: rgba(255, 255, 255, .88); text-decoration: none; font-weight: 650; }
 footer a:hover { color: #fff; text-decoration: underline; text-underline-offset: 3px; }
@@ -518,34 +500,340 @@ footer a:hover { color: #fff; text-decoration: underline; text-underline-offset:
 #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
 /* ---- responsive ---- */
+/* Narrow screens stack the two cards; the results card then takes whatever
+   height the upload card leaves, so the page still ends exactly at 100dvh. */
 @media (max-width: 980px) {
-  .workspace { grid-template-columns: minmax(0, 1fr); max-width: 620px; margin: 0 auto; }
-  .results-card { min-height: 430px; }
-  #queue { max-height: 300px; }
+  .workspace {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    max-width: 620px; margin: 0 auto;
+  }
+  .results-card { min-height: 0; overflow-y: auto; }
+  /* With a short results strip the format panel must not push the uploads
+     out of sight: let the queue keep its natural height and scroll the card. */
+  #queue:not(:empty) { flex: 0 0 auto; }
+  #queue { max-height: none; }
+}
+/* Tablets: reserve a real strip for the results card so it never collapses to
+   nothing when the staging area grows; the upload card scrolls internally in
+   the rare case its content still does not fit. */
+@media (min-width: 641px) and (max-width: 980px) {
+  .workspace { grid-template-rows: minmax(0, 1fr) clamp(140px, 15vh, 190px); }
+  .upload-card { overflow-y: auto; padding: 14px; gap: 10px; }
+  .upload-note { display: none; }
+  .results-head { padding: 14px 16px 12px; }
+}
+@media (max-height: 900px) {
+  .hero-tags { display: none; }
+  .upload-note { display: none; }
+}
+@media (max-height: 800px) and (min-width: 641px) {
+  .formats { display: none; }
+  .hero p { max-width: 520px; }
+}
+/* Short desktop windows (netbooks, split screens): the cards keep their
+   columns but the upload card gets its own scroll instead of growing the page. */
+@media (min-width: 981px) and (max-height: 760px) {
+  .upload-card { overflow-y: auto; }
+  .card-head p { display: none; }
+}
+@media (min-width: 981px) and (max-height: 730px) {
+  .upload-card { padding: 14px; gap: 10px; }
+  #dropzone { flex: 0 0 auto; min-height: 0; padding: 10px 16px; }
+  .ring { width: 40px; height: 40px; border-radius: 12px; }
+  #staged-list { max-height: 96px; }
+  .stage-summary { display: none; }
+  .upload-options { gap: 8px; }
+  .field select, .field input { height: 36px; }
+}
+@media (min-width: 981px) and (max-height: 700px) {
+  #dropzone .hint { display: none; }
+}
+@media (min-width: 981px) and (max-height: 620px) {
+  .upload-card { padding: 12px; gap: 8px; }
+  .ring { width: 36px; height: 36px; }
+  #staged-list { max-height: 82px; }
+  .staged-item .staged-thumb { aspect-ratio: auto; height: 40px; }
+  .staged-item .staged-sub { display: none; }
+  .stage-send .btn { padding: 7px 12px; font-size: 12px; }
 }
 @media (max-width: 640px) {
-  .page { padding: 18px 14px 22px; }
+  .page { padding: clamp(8px, 1.6vh, 14px) 12px clamp(6px, 1.2vh, 10px); }
   .topbar { gap: 8px; }
   .brand { font-size: 13px; }
-  .nav-link { padding: 9px; }
+  .brand .mark { width: 30px; height: 30px; border-radius: 9px; }
+  .nav-link { padding: 8px; }
   .nav-link span { display: none; }
-  .hero { padding: 34px 0 24px; }
-  .hero h1 { font-size: 30px; }
-  .hero p { font-size: 13px; }
+  .hero { padding: clamp(6px, 1.4vh, 12px) 0 clamp(6px, 1.4vh, 12px); }
+  .eyebrow { font-size: 9px; padding: 4px 9px; gap: 6px; }
+  .hero h1 { font-size: clamp(23px, 5.2vh, 30px); margin: clamp(5px, 1.2vh, 8px) 0 0; }
+  .hero p { display: none; }
   .hero-tags { display: none; }
-  .upload-card { padding: 16px; border-radius: 20px; gap: 14px; }
-  .upload-options { grid-template-columns: minmax(0, 1fr); }
-  #staged-list { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); max-height: 208px; }
-  .stage-send { flex-direction: column; align-items: stretch; }
-  .stage-send .btn { width: 100%; }
-  #dropzone { padding: 22px 14px 20px; }
-  .ring { width: 64px; height: 64px; border-radius: 18px; }
-  .ring svg { width: 38px; height: 38px; }
-  .results-card { border-radius: 20px; min-height: 400px; }
-  .results-head { padding: 18px 16px 13px; }
-  #queue { padding: 12px; }
-  .out { padding: 12px; }
-  footer { padding-top: 18px; }
+  .workspace { max-width: none; gap: 8px; grid-template-rows: auto minmax(0, 1fr); }
+  .upload-card { padding: 12px; border-radius: 20px; gap: 8px; }
+  .card-head { gap: 9px; }
+  .card-head p { font-size: 11px; line-height: 1.35; }
+  .step { width: 28px; height: 28px; font-size: 11px; }
+  #dropzone { min-height: 108px; padding: 9px 12px; border-radius: 16px; gap: 5px; }
+  .formats { display: none; }
+  .ring { width: clamp(36px, 5.6vh, 52px); height: clamp(36px, 5.6vh, 52px); border-radius: 14px; }
+  .hint b { font-size: 13px; margin-bottom: 1px; }
+  .hint { font-size: 11px; line-height: 1.4; }
+  .btn { padding: 9px 16px; font-size: 12px; }
+  .upload-options { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+  .field select, .field input { height: 34px; padding: 0 9px; font-size: 12px; border-radius: 10px; }
+  .field label { font-size: 10px; }
+  .upload-note { display: none; }
+  #staged-list { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); max-height: min(160px, 19vh); }
+  .stage-send { flex-direction: row; align-items: center; gap: 8px; }
+  .stage-send .btn { width: auto; flex: none; padding: 8px 14px; }
+  .stage-summary { flex: 1; font-size: 10px; line-height: 1.4; }
+  .results-card { border-radius: 18px; overflow-y: auto; }
+  /* Once there are uploads, give the queue its natural height and let the
+     results card scroll internally; the format panel follows below. */
+  #queue:not(:empty) { flex: 0 0 auto; }
+  .results-head { padding: 9px 12px; gap: 8px; }
+  .results-title { gap: 9px; }
+  .results-title p { display: none; }
+  #queue { padding: 8px 10px; }
+  #queue:empty::before { width: 38px; height: 38px; margin-bottom: 5px; }
+  #queue:empty::after { font-size: 11px; }
+  .out { padding: 9px 10px 10px; }
+  .out-head { margin-bottom: 6px; }
+  .tabs { margin-bottom: 7px; }
+  .actions { margin-top: 7px; }
+  footer { padding-top: 6px; font-size: 10px; }
+}
+/* Short phones: keep a usable results strip instead of letting the staging
+   area squeeze it out; the secondary stage hint gives up its line. */
+@media (max-width: 640px) and (max-height: 780px) {
+  .workspace { grid-template-rows: minmax(0, 1fr) clamp(124px, 19vh, 150px); }
+  .upload-card { overflow-y: auto; }
+  .stage-summary { display: none; }
+  .stage-send { justify-content: flex-end; }
+  #staged-list { max-height: 96px; }
+  .staged-item .staged-thumb { aspect-ratio: auto; height: 40px; }
+}
+/* Very short phones (iPhone SE and older): one more compression pass so the
+   category/remark fields stay visible without scrolling the page. */
+@media (max-width: 640px) and (max-height: 700px) {
+  .hero h1 { font-size: 22px; }
+  .upload-card { padding: 10px; gap: 6px; }
+  #dropzone { min-height: 92px; padding: 7px 10px; gap: 4px; }
+  .ring { width: 34px; height: 34px; border-radius: 12px; }
+  .field select, .field input { height: 32px; }
+  .results-head { padding: 7px 10px; }
+  .results-title h2 { font-size: 14px; }
+}
+/* Landscape phones: there is no vertical room for hero + two stacked cards,
+   so drop the hero and put the cards side by side again. */
+/* Landscape phones: there is no vertical room for hero + two stacked cards,
+   so drop the hero and put the cards side by side again. */
+@media (max-height: 520px) and (min-width: 641px) {
+  .page { padding: 6px 12px 4px; }
+  .hero { display: none; }
+  .workspace {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    max-width: 1100px; margin: 0 auto; gap: 10px;
+  }
+  .upload-card { padding: 9px; gap: 6px; overflow-y: auto; }
+  .card-head p { display: none; }
+  .card-head h2 { font-size: 14px; }
+  .step { width: 26px; height: 26px; font-size: 10px; }
+  #dropzone { min-height: 84px; padding: 6px 10px; gap: 3px; }
+  .ring { width: 32px; height: 32px; border-radius: 10px; }
+  .hint { font-size: 10px; line-height: 1.3; }
+  .hint b { font-size: 12px; }
+  .formats, .stage-summary { display: none; }
+  .stage { gap: 4px; }
+  #staged-list { max-height: 68px; grid-template-columns: repeat(auto-fill, minmax(60px, 1fr)); gap: 5px; }
+  .staged-item { padding: 4px; gap: 3px; }
+  .staged-item .staged-thumb { aspect-ratio: auto; height: 30px; }
+  .staged-item .staged-sub { display: none; }
+  .staged-item .staged-name { font-size: 9px; }
+  .stage-send { padding-top: 0; }
+  .stage-send .btn { padding: 6px 10px; font-size: 11px; }
+  .upload-options { gap: 6px; }
+  .field label { font-size: 9px; }
+  .field select, .field input { height: 28px; font-size: 11px; padding: 0 8px; }
+  .results-head { padding: 8px 10px; }
+  .results-title p { display: none; }
+  .count-pill { padding: 5px 8px; }
+  .results-card { overflow-y: auto; }
+  #queue:not(:empty) { flex: 0 0 auto; }
+  #queue { padding: 6px 8px; gap: 5px; }
+  .item { padding: 5px; gap: 8px; }
+  .item .thumb { width: 32px; height: 32px; }
+  .out { padding: 7px 8px; }
+  #link-output { height: 42px; }
+  .tabs button { padding: 4px 8px; }
+  footer { padding-top: 4px; font-size: 9px; }
+}
+
+/* ---- glass / editorial refresh ----
+   A quieter, less "designed" surface language: translucent cards with a thin
+   light edge, small radii, solid accent buttons instead of gradients, and an
+   editorial left-aligned masthead. Kept at the end so it wins over the older
+   styles without rewriting every rule. */
+.workspace { animation: none; }
+.topbar { gap: 14px; }
+.brand { font-size: 14px; font-weight: 700; letter-spacing: 0; text-shadow: none; }
+.brand .mark {
+  width: 32px; height: 32px; border-radius: 9px;
+  background: rgba(255, 255, 255, .14);
+  border: 1px solid rgba(255, 255, 255, .24);
+  box-shadow: none;
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+}
+.nav-link {
+  padding: 8px 11px; border-radius: 8px;
+  color: rgba(240, 246, 252, .84); font-weight: 500;
+  background: rgba(12, 22, 36, .18);
+  border-color: rgba(255, 255, 255, .18);
+}
+.nav-link:hover { background: rgba(255, 255, 255, .14); border-color: rgba(255, 255, 255, .28); }
+.nav-link:active { transform: none; }
+
+.hero { text-align: left; padding: clamp(10px, 3vh, 46px) 0 clamp(10px, 2.2vh, 24px); }
+.eyebrow {
+  padding: 0; border: 0; border-radius: 0; background: none;
+  color: rgba(226, 238, 250, .62);
+  font-size: 10px; font-weight: 600; letter-spacing: .08em; text-transform: none;
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+.eyebrow .dot { width: 5px; height: 5px; background: #8fb6d6; box-shadow: none; }
+.hero h1 {
+  margin: 8px 0 0; font-size: clamp(24px, min(3.4vw, 5vh), 38px);
+  font-weight: 700; letter-spacing: -.02em; line-height: 1.2;
+  text-shadow: 0 2px 20px rgba(0, 0, 0, .22);
+}
+.hero p { margin: 10px 0 0; max-width: 620px; color: rgba(228, 238, 248, .7); font-size: clamp(12px, 1.4vh, 13.5px); }
+.hero-tags { display: none; }
+
+.card {
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, .55);
+  background: linear-gradient(180deg, rgba(255, 255, 255, .70), rgba(255, 255, 255, .56));
+  box-shadow: 0 26px 60px -38px rgba(4, 10, 20, .75), 0 1px 0 rgba(255, 255, 255, .65) inset;
+  -webkit-backdrop-filter: blur(22px) saturate(135%); backdrop-filter: blur(22px) saturate(135%);
+}
+.step {
+  width: 28px; height: 28px; border-radius: 7px;
+  color: var(--accent-strong); font-size: 11px; font-weight: 700;
+  background: rgba(255, 255, 255, .5); border: 1px solid rgba(18, 35, 55, .12);
+  box-shadow: none;
+}
+.card-head h2, .results-title h2 { font-weight: 700; letter-spacing: 0; }
+.card-head p, .results-title p { color: var(--muted); }
+
+#dropzone {
+  border: 1px dashed rgba(20, 40, 70, .25); border-radius: 12px;
+  background: rgba(255, 255, 255, .20);
+  transition: border-color .18s, background .18s, box-shadow .18s;
+}
+#dropzone:hover { border-color: rgba(58, 110, 165, .55); background: rgba(255, 255, 255, .30); box-shadow: none; }
+#dropzone:focus-visible { outline: 2px solid rgba(58, 110, 165, .45); outline-offset: 2px; }
+#dropzone.dragover {
+  border-color: var(--accent); background: rgba(255, 255, 255, .40);
+  box-shadow: inset 0 0 0 3px rgba(58, 110, 165, .08); transform: none;
+}
+.ring {
+  border-radius: 12px;
+  background: rgba(255, 255, 255, .42);
+  border: 1px solid rgba(255, 255, 255, .55);
+  box-shadow: 0 10px 24px -20px rgba(10, 25, 45, .55);
+  animation: none;
+}
+.hint b { font-weight: 650; letter-spacing: 0; }
+.formats { gap: 0; }
+.formats span, .formats li {
+  padding: 0; border: 0; border-radius: 0;
+  color: var(--muted); background: transparent;
+  font-size: 10px; font-weight: 500;
+}
+.formats li + li::before, .formats span + span::before {
+  content: "·"; margin: 0 6px; color: #9aa8b8;
+}
+
+.btn {
+  border-radius: 7px; background: var(--accent);
+  box-shadow: 0 1px 2px rgba(10, 25, 45, .18), 0 10px 22px -18px rgba(10, 25, 45, .55);
+  font-weight: 600; letter-spacing: .01em;
+}
+.btn:hover { background: var(--accent-strong); transform: none; box-shadow: 0 2px 4px rgba(10, 25, 45, .18), 0 12px 24px -18px rgba(10, 25, 45, .5); }
+.btn:active { transform: none; background: #264f77; box-shadow: none; }
+.btn.ghost { color: var(--body); background: rgba(255, 255, 255, .40); border: 1px solid rgba(18, 35, 55, .16); box-shadow: none; }
+.btn.ghost:hover { color: var(--ink); background: rgba(255, 255, 255, .62); border-color: rgba(18, 35, 55, .24); }
+.btn.small { border-radius: 6px; }
+.btn:disabled { background: rgba(96, 111, 130, .45); }
+.btn:disabled:hover { background: rgba(96, 111, 130, .45); }
+
+.field label { color: #5f6e80; font-weight: 600; font-size: 11px; letter-spacing: 0; }
+.field label em { color: #8b98a9; }
+.field select, .field input {
+  border-radius: 6px; background: rgba(255, 255, 255, .55);
+  border: 1px solid rgba(18, 35, 55, .18);
+}
+.field input::placeholder { color: #8b98a9; }
+.field select:disabled { color: #8b98a9; }
+.field select:hover, .field input:hover { background: rgba(255, 255, 255, .68); border-color: rgba(18, 35, 55, .26); }
+.field select:focus, .field input:focus { border-color: var(--accent); background: rgba(255, 255, 255, .82); box-shadow: 0 0 0 3px var(--accent-soft); }
+.upload-note { border-radius: 8px; background: rgba(255, 255, 255, .22); border: 1px solid rgba(255, 255, 255, .35); }
+
+.stage-title { color: var(--body); font-weight: 600; letter-spacing: 0; }
+.stage-title .stage-count {
+  padding: 2px 6px; border-radius: 4px;
+  color: var(--accent-strong); background: rgba(255, 255, 255, .5);
+  border: 1px solid rgba(18, 35, 55, .12);
+}
+.stage-title .stage-count[data-empty] { color: var(--muted); background: rgba(255, 255, 255, .3); }
+.link-btn { border-radius: 5px; color: var(--muted); font-weight: 600; }
+.link-btn:hover { color: var(--accent-strong); background: var(--accent-soft); }
+#staged-list { scrollbar-width: thin; scrollbar-color: rgba(110, 125, 145, .35) transparent; }
+.staged-item {
+  padding: 5px; border-radius: 8px;
+  background: rgba(255, 255, 255, .30); border: 1px solid rgba(255, 255, 255, .45);
+  animation: none;
+}
+.staged-item:hover { background: rgba(255, 255, 255, .42); }
+.staged-item .staged-thumb { border-radius: 5px; background: rgba(255, 255, 255, .25); }
+.staged-item .staged-name { font-weight: 600; }
+.staged-item .staged-remove { top: 8px; right: 8px; }
+
+.results-head { border-bottom: 1px solid rgba(18, 35, 55, .10); }
+.count-pill {
+  padding: 0; border: 0; border-radius: 0;
+  color: var(--muted); background: transparent;
+  font-weight: 500;
+}
+#queue { scrollbar-width: thin; scrollbar-color: rgba(110, 125, 145, .35) transparent; }
+#queue:empty::before { filter: grayscale(1); opacity: .4; }
+.item { border-radius: 8px; padding: 9px 8px; border: 0; }
+.item:hover { background: rgba(255, 255, 255, .30); border: 0; }
+.item .thumb { border-radius: 6px; background: rgba(255, 255, 255, .35); box-shadow: inset 0 0 0 1px rgba(18, 35, 55, .06); }
+.item .copy-one { border-radius: 6px; background: rgba(255, 255, 255, .35); border-color: rgba(18, 35, 55, .10); }
+.progress { background: rgba(18, 35, 55, .08); }
+.progress i { background: var(--accent); }
+.out { background: transparent; border-top: 1px solid rgba(18, 35, 55, .10); }
+.out-head span:first-child { color: var(--body); font-weight: 600; letter-spacing: 0; }
+.tabs { padding: 2px; border-radius: 6px; background: rgba(20, 40, 70, .07); }
+.tabs button { border-radius: 4px; font-weight: 600; }
+.tabs button.active { background: rgba(255, 255, 255, .75); box-shadow: 0 1px 2px rgba(16, 30, 54, .08); }
+#link-output { background: rgba(255, 255, 255, .35); border: 1px solid rgba(18, 35, 55, .14); border-radius: 6px; }
+#link-output:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+
+#setup-notice .problem { background: rgba(255, 255, 255, .82); border-radius: 8px; }
+footer { color: rgba(225, 238, 252, .55); }
+#toast { border-radius: 8px; background: rgba(12, 20, 32, .92); }
+
+@media (max-width: 640px) {
+  .card { border-radius: 14px; }
+  .nav-link { padding: 8px; }
+  .hero h1 { font-size: clamp(22px, 5.2vh, 28px); }
+}
+@media (max-width: 640px) and (max-height: 700px) {
+  #dropzone { min-height: 88px; }
 }
 </style>
 </head>
@@ -673,6 +961,7 @@ footer a:hover { color: #fff; text-decoration: underline; text-underline-offset:
 </div>
 <div id="toast"></div>
 
+<script src="/site-background.js"></script>
 <script>
 (function () {
   'use strict';
@@ -738,7 +1027,6 @@ footer a:hover { color: #fff; text-decoration: underline; text-underline-offset:
   var remarkInput = document.getElementById('remark-input');
   var toast = document.getElementById('toast');
   var toastTimer = null;
-  var hasCustomBackground = false;
   var stage = document.getElementById('stage');
   var stagedList = document.getElementById('staged-list');
   var stagedCount = document.getElementById('staged-count');
@@ -747,59 +1035,30 @@ footer a:hover { color: #fff; text-decoration: underline; text-underline-offset:
   var stageClear = document.getElementById('stage-clear');
   var stageAdd = document.getElementById('stage-add');
 
-  // ---- wallpaper slideshow ----
-  // Mirrors the original homepage: five Bing pictures cross-fading on a 30s
-  // cycle, 6s apart. Any failure leaves the CSS gradient in place. An explicit
-  // SITE_BACKGROUND (served by /api/config) wins: the two requests run in
-  // parallel, so the slideshow must not append figures after config cleared
-  // the backdrop.
-  (function loadWallpapers() {
-    fetch('/api/bing/wallpaper').then(function (res) {
-      if (!res.ok) throw new Error('wallpaper unavailable');
-      return res.json();
-    }).then(function (payload) {
-      if (hasCustomBackground) return;
-      var images = (payload && payload.data) || [];
-      if (!images.length) return;
-      var backdrop = document.getElementById('backdrop');
-      images.slice(0, 5).forEach(function (image, index) {
-        if (hasCustomBackground) return;
-        if (!image || !image.url) return;
-        var figure = document.createElement('figure');
-        var url = /^https?:/.test(image.url) ? image.url : 'https://cn.bing.com' + image.url;
-        figure.style.backgroundImage = 'url("' + url.replace(/"/g, '%22') + '")';
-        figure.style.animationDelay = (index * 6) + 's';
-        backdrop.appendChild(figure);
-      });
-    }).catch(function () { /* gradient fallback already painted */ });
-  })();
-
   // ---- site config (/api/config) ----
-  fetch('/api/config').then(function (res) {
-    if (!res.ok) throw new Error('config unavailable');
-    return res.json();
-  }).then(function (config) {
+  // site-background.js already started the request (it needs the background
+  // setting); reuse it so the page does not fetch the same endpoint twice.
+  function fetchConfig() {
+    if (window.__siteConfig) return window.__siteConfig;
+    return fetch('/api/config').then(function (res) {
+      return res.ok ? res.json() : null;
+    }).catch(function () { return null; });
+  }
+
+  fetchConfig().then(function (config) {
+    if (!config) return;
     if (config.siteName) {
       document.getElementById('site-name').textContent = config.siteName;
     }
     if (config.siteTitle) {
       document.title = config.siteTitle;
     }
-    // An explicit background replaces the slideshow entirely.
-    if (config.backgroundImage) {
-      hasCustomBackground = true;
-      var backdrop = document.getElementById('backdrop');
-      backdrop.textContent = '';
-      backdrop.style.backgroundImage = 'url("' + String(config.backgroundImage).replace(/"/g, '%22') + '")';
-      backdrop.style.backgroundSize = 'cover';
-      backdrop.style.backgroundPosition = 'center';
-    }
     if (config.showAdminEntry === false) {
       var adminLink = document.getElementById('admin-link');
       if (adminLink) adminLink.remove();
     }
     renderSetupProblems(config.problems);
-  }).catch(function () { /* defaults already in markup */ });
+  });
 
   // ---- categories (public read-only list; management stays in /admin.html) ----
   fetch('/api/categories').then(function (res) {

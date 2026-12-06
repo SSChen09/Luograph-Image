@@ -1,0 +1,60 @@
+/* Shared photographic backdrop for the upload page and the admin dashboard.
+   Keeping it in one file means both pages show exactly the same wallpaper,
+   overlay tint and fallback colour. */
+
+html {
+  background: #0b1424;
+}
+
+#backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -3;
+  overflow: hidden;
+  background: #0b1424;
+}
+
+#backdrop figure {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  opacity: 0;
+  will-change: opacity;
+  animation: site-wallpaper 30s linear infinite;
+  backface-visibility: hidden;
+}
+
+#backdrop.is-custom {
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+@keyframes site-wallpaper {
+  0%   { opacity: 0 }
+  3%   { opacity: 1 }
+  20%  { opacity: 1 }
+  28%  { opacity: 0 }
+  100% { opacity: 0 }
+}
+
+/* A quieter cinematic scrim: enough contrast for white type, without the
+   saturated blue/orange glow the old pages used. */
+#tint {
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  background:
+    radial-gradient(1000px 560px at 16% -12%, rgba(46, 92, 140, .26), transparent 64%),
+    radial-gradient(760px 440px at 106% 10%, rgba(150, 116, 86, .10), transparent 60%),
+    linear-gradient(180deg, rgba(7, 12, 22, .56) 0%, rgba(7, 12, 22, .30) 44%, rgba(7, 12, 22, .64) 100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #backdrop figure { animation: none; }
+  #backdrop figure:first-child { opacity: 1; }
+}
