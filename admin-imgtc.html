@@ -9,9 +9,14 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/element-ui@2.15.3/lib/theme-chalk/index.css">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free/css/all.min.css">
   <link rel="stylesheet" href="./admin-imgtc-theme.css">
+  <link rel="stylesheet" href="./site-background.css">
+  <link rel="stylesheet" href="./site-glass.css">
   <script src="https://js.sentry-cdn.com/219f636ac7bde5edab2c3e16885cb535.min.js" crossorigin="anonymous"></script>
 </head>
 <body>
+  <div id="backdrop"></div>
+  <div id="tint"></div>
+  <script src="./site-background.js"></script>
   <div id="app">
     <el-container>
       <el-header>
@@ -109,7 +114,7 @@
       <el-main class="main-container">
         <div class="grid-head">
           <div>
-            <div class="eyebrow">GRID VIEW</div>
+            <div class="eyebrow">Telegraph-Image · 网格视图</div>
             <h1>文件网格</h1>
             <p>按类型浏览与批量维护已上传的文件。</p>
           </div>
@@ -1004,6 +1009,14 @@
     beforeDestroy() {
       window.removeEventListener('resize', this.calculatePageSize);
     }
+  });
+</script>
+<script>
+  (window.__siteConfig || Promise.resolve(null)).then(function (config) {
+    if (!config || !config.siteName) return;
+    var name = document.querySelector('.brand-name');
+    if (name) name.textContent = config.siteName;
+    document.title = config.siteName + ' | 网格视图';
   });
 </script>
 </html>
