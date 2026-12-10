@@ -1,504 +1,359 @@
-# Telegraph-Image
+# Luograph-Image（Telegraph-Image 修改版）
 
-Free Image Hosting solution, Flickr/imgur alternative. Using Cloudflare Pages and the Telegram Bot API (Telegram Channel).
-
-English|[中文](README-zh.md)
-
-> [!IMPORTANT]
+> **原版项目：[cf-pages/Telegraph-Image](https://github.com/cf-pages/Telegraph-Image)**
 >
-> Since the original Telegraph API interface was closed by the official, you need to switch the upload channel to Telegram Channel. Please set `TG_Bot_Token` and `TG_Chat_ID` according to the deployment requirements in the documentation, otherwise the upload function will not work properly.
+> 本项目是 Telegraph-Image 的二次开发版，基于原版提交 [`ef69018`](https://github.com/cf-pages/Telegraph-Image/commit/ef69018)（2026-07-25）继续开发，自 2026-12-04 起与原版独立维护。原版采用 CC0 1.0 协议，本项目沿用同一协议。
+>
+> 下文中 **「原版」** 均指上述上游项目；**「本版 / 本仓库」** 指当前这个修改版。除本文明确列出的改动外，其余功能、部署方式与限制均与原版一致。
+
+一个基于 Cloudflare Pages 的免费图床：图片通过 Telegram Bot API 上传并存储在 Telegram 频道，也可以切换到 Cloudflare R2。无需服务器、无需域名，使用 `*.pages.dev` 即可部署。
+
+---
+
+## 目录
+
+- [本版改了什么（速览）](#本版改了什么速览)
+- [详细改动说明](#详细改动说明)
+  - [1. 首页全面重做](#1-首页全面重做)
+  - [2. 待传区、批量上传与 Telegram 相册合并](#2-待传区批量上传与-telegram-相册合并)
+  - [3. 分类管理与可读链接](#3-分类管理与可读链接)
+  - [4. 图片备注与 Telegram 消息格式](#4-图片备注与-telegram-消息格式)
+  - [5. 删除记录时一并删除源文件](#5-删除记录时一并删除源文件)
+  - [6. 图片边缘缓存](#6-图片边缘缓存)
+  - [7. 后台三套视图与统一主题](#7-后台三套视图与统一主题)
+  - [8. 测试补充](#8-测试补充)
+- [原版已有、本版保留的功能](#原版已有本版保留的功能)
+- [部署](#部署)
+- [配置项](#配置项)
+- [API 变化](#api-变化)
+- [本地开发与测试](#本地开发与测试)
+- [本版更新记录](#本版更新记录)
+- [致谢](#致谢)
 
-## Table of Contents
+---
 
-- [Quick Start](#quick-start): deploy a working image host in 3 steps
-- [How to Obtain Telegram Bot Token and Chat ID](#how-to-obtain-telegram-bot_token-and-chat_id)
-- [Configuration Reference](#configuration-reference): all environment variables and the KV binding
-- [Features](#features)
-- [Optional Features Guide](#optional-features-guide): dashboard / categories / upload protection / short links / image review / anti-hotlinking / R2 storage / site customization / whitelist mode / custom domain / Cloudflare caching
-- [Upload API](#upload-api)
-- [Limitations and Free Quotas](#limitations-and-free-quotas)
-- [How to Update if Already Deployed?](#how-to-update-if-already-deployed)
-- [FAQ](#faq)
-- [Local Development and Testing](#local-development-and-testing)
-- [Update Log](#update-log)
+## 本版改了什么（速览）
 
-## Quick Start
+| 功能 | 原版 | 本版 |
+| --- | --- | --- |
+| 首页样式 | 白色卡片 + 壁纸背景，页面可滚动 | 单屏玻璃拟态界面，整页不滚动，仅文件列表内部滚动 |
+| 首页背景 | 首页内联 Bing 壁纸轮播（5 张，30 秒一张），`SITE_BACKGROUND` 优先 | 抽成 `site-background.js` 供首页与后台共用，所有页面按时钟相位同步轮播 |
+| 上传前预览 | 选中文件后立即开始上传（最多 3 个并发） | 先进入**待传区**，可预览、移除、清空，确认后统一上传；失败可重试 |
+| 批量上传 | UI 可多选，但 API 一次只收一个文件，每个文件一条 Telegram 消息 | 一次请求可提交多个 `file` 字段，响应逐文件返回，同批合并为相册 |
+| Telegram 消息 | 每个文件一条消息 | 同批图片/视频合并为一条相册消息（每批最多 10 个），音频/文件按类型分组 |
+| 分类 | 无 | 后台可新建、重命名、删除分类；上传时可选择分类 |
+| 图片链接 | `/file/<id>`、短链接 | 新增可读链接 `/<分类>/<文件名>`，`/file/<分类>/<文件名>` 可作别名 |
+| 备注 | 无 | 上传时可填备注（≤200 字），写入 Telegram caption |
+| Telegram caption | 不附带 caption | 时间（UTC）+ 分类标签 + 备注 + 文件名 |
+| 删除记录 | 只删 KV 记录，源文件保留 | 同时删除 R2 对象 / Telegram 消息；删不掉时如实提示 |
+| 批量删除 | 无 | 新增 `POST /api/manage/delete/batch`，一次最多 500 条 |
+| 图片缓存 | 无 `Cache-Control` | `FILE_CACHE_TTL` 为图片响应下发缓存头，配合 Cloudflare Cache Rules |
+| 后台 | 单页内切换网格/瀑布流 | 拆成三个独立页面：表格管理、网格视图、瀑布流，共用玻璃主题 |
+| 测试 | 基础单元测试与端到端测试 | 新增分类、相册合并、删除源文件、缓存、链接代理等测试 |
 
-3 simple steps to have your own image hosting. The only thing you need in advance is a Cloudflare account (to deploy on your own server without relying on Cloudflare, refer to [#46](https://github.com/cf-pages/Telegraph-Image/issues/46)).
+> 表格中「原版」列的判断基准是上文所述的上游提交，不包含上游在此之后可能新增的功能。
 
-1. Fork this repository (Note: You must deploy using Git or the Wrangler CLI tool for it to work properly, [Documentation](https://developers.cloudflare.com/pages/functions/get-started/#deploy-your-function))
+---
 
-2. Open the Cloudflare Dashboard, enter the Pages management page, select Create Project, choose `Connect to Git provider`, follow the prompts to enter the project name, select the repository you just forked. Expand `Build settings` and set `Build command` to `npm install` (the Functions import `@cloudflare/pages-plugin-sentry` and `@sentry/tracing`; without installing dependencies the build fails with `Could not resolve "@cloudflare/pages-plugin-sentry"`), set `Build output directory` to `/`, then click `Deploy site`
+## 详细改动说明
 
-![1](https://telegraph-image.pages.dev/file/8d4ef9b7761a25821d9c2.png)
+### 1. 首页全面重做
 
-3. After deployment, go to the project's `Settings` -> `Environment Variables`, add `TG_Bot_Token` and `TG_Chat_ID` (see [the next section](#how-to-obtain-telegram-bot_token-and-chat_id) for how to obtain them), save, then go to the `Deployments` page and **redeploy once**
+**原版**：白色卡片式布局，卡片浮在壁纸背景上，页面可纵向滚动；壁纸轮播、`SITE_BACKGROUND` 覆盖和站点配置读取都写在 `index.html` 内联脚本里；选择文件后立即开始上传，最多 3 个并发。
 
-Done! Open your `*.pages.dev` domain and start uploading. For the dashboard, upload protection, short links, and more, see the [Optional Features Guide](#optional-features-guide).
+**本版**：
 
-## How to Obtain Telegram `Bot_Token` and `Chat_ID`
+- 重写为单文件、零构建依赖页面，改为玻璃拟态（半透明卡片 + 背景模糊 + 低饱和配色）样式。
+- 整页按单屏设计：头部、上传区、结果区在一屏内排布，页面本身不滚动，只有文件列表内部滚动；移动端自适应。
+- 背景逻辑抽成共享的 `site-background.js`，首页与后台共同使用：
+  - 设置了 `SITE_BACKGROUND` 时使用该图片，优先级最高；
+  - 未设置时调用 `/api/bing/wallpaper`，取 Bing 每日壁纸中的 5 张，每 30 秒切换一张；
+  - 轮播按 wall clock 对齐，多个标签页、上传页与后台看到的壁纸保持同步；
+  - `/api/config` 请求由共享脚本发起，页面其它脚本复用，避免重复请求。
+- 保留原版的拖拽上传、粘贴上传、逐文件进度、URL / Markdown / BBCode / HTML 四种格式一键复制、部署自检提示与「旧版界面」入口（`/index-nuxt.html`）。
+- 新增待传区、分类选择、备注输入和失败重试（见下一节）。
 
-If you don't have a Telegram account yet, please create one first. Then, follow these steps to get the `BOT_TOKEN` and `CHAT_ID`:
+实现位置：`index.html`、`site-background.css`、`site-background.js`、`functions/api/bing/wallpaper/index.js`。
 
-1. **Get the `Bot_Token`**
-   - In Telegram, send the command `/newbot` to [@BotFather](https://t.me/BotFather), and follow the prompts to input your bot's name and username. Once successfully created, you will receive a `BOT_TOKEN`, which is used to interact with the Telegram API.
+### 2. 待传区、批量上传与 Telegram 相册合并
 
-![202409071744569](https://github.com/user-attachments/assets/04f01289-205c-43e0-ba03-d9ab3465e349)
+**原版**：选择文件后立即上传，每个文件单独发一条 Telegram 消息；`POST /upload` 一次只处理一个文件。
 
-2. **Set the bot as a channel administrator**
-   - Create a new channel (Channel), enter the channel and select channel settings. Add the bot you just created as a channel administrator, so it can send messages.
+**本版**：
 
-![202409071758534](https://github.com/user-attachments/assets/cedea4c7-8b31-42e0-98a1-8a72ff69528f)
+- 新增**待传区**：选中的文件先以缩略图排队，显示数量、总大小和「将合并为 N 条消息」；可以单独移除、清空，确认后再统一上传。
+- `POST /upload` 支持一次提交多个同名 `file` 字段，返回数组与提交顺序一致，每项为 `{ src }` 或 `{ error }`。
+- 使用 Telegram 存储时自动合并成相册：
+  - 图片和视频按选择顺序合成一条相册消息，每条最多 10 个；单张超过 10MB 的图片改为以文件形式单独发送。
+  - MP3 / M4A 音频与其它文件按类型各自成组，每条最多 9 个；其它音频格式按文件发送。
+  - 不同媒体类型分成不同相册，无法入组的文件单独发送。
+  - 相册中每个文件的 caption 会标序号，如 `📄 [1/3] a.png`。
+  - 相册请求遇到 429 / 5xx 时先整组重试，仍失败则自动回退为逐个串行发送；单个文件失败不会连累整批。
+- 相册合并逻辑位于 `functions/utils/telegram-album.js`，由 `test/batch-upload.test.js` 以 mock 覆盖。
 
-![202409071758796](https://github.com/user-attachments/assets/16393802-17eb-4ae4-a758-f0fdb7aaebc4)
+### 3. 分类管理与可读链接
 
+**原版**：没有分类概念，上传只返回 `/file/<id>` 或短链接。
 
-3. **Get the `Chat_ID`**
-   - Get your channel ID through [@VersaToolsBot](https://t.me/VersaToolsBot). Send a message to this bot and follow the instructions to receive your `CHAT_ID` (the ID of your channel).
-   - Or get your channel ID through [@GetTheirIDBot](https://t.me/GetTheirIDBot). Send a message to this bot and follow the instructions to receive your `CHAT_ID` (the ID of your channel).
+**本版**：
 
-   ![202409071751619](https://github.com/user-attachments/assets/59fe8b20-c969-4d13-8d46-e58c0e8b9e79)
+- 分类数据保存在 `img_url` KV 的 `category:list` 中，最多 100 个分类，名称最长 40 字。
+- 后台「管理分类」支持新建、重命名、删除，以及在文件列表中为单个文件设置分类；公开上传页只显示只读下拉框。
+- 新增 `GET /api/categories` 供前端读取分类列表。
+- 带分类上传时返回可读路径，例如 `/bilibili/xxx.jpg`；`/file/bilibili/xxx.jpg` 也可访问。映射以内部 `path:` 键保存在 KV 中。
+- 文件名冲突时自动追加数字后缀（`xxx-2.jpg`），不会覆盖已有文件。
+- 删除分类只从分类列表移除，已生成的可读链接继续有效，文件在后台显示为未分类。
+- 未绑定 `img_url` KV 时分类功能不可用，上传接口会返回 `400`。
 
-## Configuration Reference
+实现位置：`functions/utils/categories.js`、`functions/utils/prettylink.js`、`functions/api/categories.js`、`functions/api/manage/categories.js`、`functions/api/manage/category/[id].js`、`functions/[category]/[name].js`、`functions/file/[category]/[name].js`。
 
-All configuration is done in your Cloudflare Pages project's `Settings`. **Note: after changing environment variables or the KV binding, you need to redeploy for the changes to take effect.**
+### 4. 图片备注与 Telegram 消息格式
 
-Required environment variables:
+**原版**：上传到 Telegram 时不附带 caption。
 
-| Environment Variable | Example Value              | Description                                                                            |
-|---------------------|---------------------------|----------------------------------------------------------------------------------------|
-| `TG_Bot_Token`      | `123468:AAxxxGKrn5`        | Telegram Bot Token obtained from [@BotFather](https://t.me/BotFather).                |
-| `TG_Chat_ID`        | `-1234567`                 | Channel ID, ensure the TG Bot is an administrator of the channel or group.           |
+**本版**：
 
-Optional environment variables (enable features as needed, see the [Optional Features Guide](#optional-features-guide)):
+- `POST /upload` 新增可选 `remark` 字段，最多 200 字，随文件保存。
+- 使用 Telegram 存储时，caption 统一为：**时间（UTC）+ 分类标签（如 `#bilibili`，未分类为 `#未分类`）+ 备注 + 原始文件名**。
+- 在后台修改某个文件的分类时，会尽力同步修改对应 Telegram 消息的 caption；重命名或删除分类不会重写历史消息。
+- R2 文件以及本功能上线前上传的文件没有可编辑的 Telegram 消息，只更新后台记录。
 
-| Environment Variable | Example Value              | Description                                                                            |
-|---------------------|---------------------------|----------------------------------------------------------------------------------------|
-| `BASIC_USER`        | `admin`                   | Login username for the dashboard (/admin). Leave unset for a dashboard without login. |
-| `BASIC_PASS`        | `admin-password`          | Login password for the dashboard. Must be set together with `BASIC_USER`.            |
-| `UPLOAD_BASIC_USER` | `uploader`                | Username for protecting the public upload endpoint. Leave unset to keep uploads public. |
-| `UPLOAD_BASIC_PASS` | `strong-password`         | Password for protecting the public upload endpoint. Must be set together with `UPLOAD_BASIC_USER`. |
-| `ENABLE_SHORT_URLS` | `true`                    | When enabled (and a KV namespace is bound), uploads return a short link like `/file/AbC123` instead of the long file name. Existing long links keep working. |
-| `SHORT_URL_LENGTH`  | `6`                       | Length of generated short ids (4-16, default 6). Only used when `ENABLE_SHORT_URLS` is on. |
-| `MODERATION_PROVIDER` | `cloudflare-ai`         | Image review provider: `cloudflare-ai` (Workers AI, recommended), `moderatecontent` (legacy), or `none`. When unset, auto-detects: a `ModerateContentApiKey` selects `moderatecontent`, an `AI` binding selects `cloudflare-ai`. See [Enable Image Review](#enable-image-review). |
-| `MODERATION_AI_MODEL` | `@cf/meta/llama-3.2-11b-vision-instruct` | Workers AI model used by the `cloudflare-ai` review provider. When unset, a built-in fallback chain of current vision models is tried in order, so a model being retired by Cloudflare degrades gracefully. |
-| `CF_ACCOUNT_ID` / `CF_API_TOKEN` | `abc123` / `token` | Optional, together enable **live model discovery**: the review model chain is built from Cloudflare's current model catalog (cached in KV for 6h) instead of the built-in list, so retired models drop out and new vision models join automatically. The token only needs the "Workers AI: Read" permission. |
-| `ModerateContentApiKey` | `abc123`              | Legacy image review via [moderatecontent.com](https://moderatecontent.com/). **The service has stopped accepting new registrations** — new deployments should use Workers AI instead. |
-| `ALLOWED_REFERERS`  | `myblog.com,*.example.com` | Anti-hotlinking: comma-separated list of hostnames allowed to embed your files. Unset = no restriction. Empty referers (direct visits, API clients) and your own domain are always allowed. |
-| `STORAGE_PROVIDER`  | `telegram`                | Where uploaded files are stored: `telegram` (default) or `r2` (requires the `img_r2` binding). Files remain readable regardless of the current setting — each file remembers where it lives. |
-| `FILE_CACHE_TTL`    | `86400`                   | Makes image responses (`/file/...` and pretty `/<category>/<name>` links) send `Cache-Control: public, max-age=N` (N in seconds), which lets Cloudflare cache images at the edge when combined with a Cache Rule. Unset = the header is not sent. See [Enable Cloudflare Caching](#enable-cloudflare-caching). |
-| `SITE_NAME`         | `My Images`               | Site name shown in the homepage header (served to the frontend via `GET /api/config`). |
-| `SITE_TITLE`        | `My Images \| Home`       | Browser tab title of the homepage.                                                    |
-| `SITE_BACKGROUND`   | `https://.../bg.jpg`      | Background image URL for the homepage.                                                |
-| `HIDE_ADMIN_ENTRY`  | `true`                    | Hides the dashboard link on the homepage (the /admin page itself stays reachable).    |
-| `WhiteList_Mode`    | `true`                    | Whitelist mode: only whitelisted images can be loaded.                                |
-| `disable_telemetry` | `true`                    | Opt out of remote telemetry.                                                          |
+实现位置：`functions/utils/telegram-caption.js`、`functions/utils/remark.js`、`functions/utils/telegram.js`。
 
-Bindings (`Settings` -> `Functions`):
+### 5. 删除记录时一并删除源文件
 
-| Type | Variable Name | Description |
-| ----------- | ----------- | ----------- |
-| KV namespace | `img_url` | Bind a pre-created KV namespace to enable the image management dashboard; the short links feature also requires this binding |
-| R2 bucket | `img_r2` | Bind a pre-created R2 bucket to enable `STORAGE_PROVIDER=r2` |
-| Workers AI | `AI` | Bind Workers AI to enable the built-in image review provider |
+**原版**：后台「删除」只移除 KV 记录，Telegram / Telegraph 上的源文件仍然保留。
 
-## Features
+**本版**：
 
-1. Unlimited image storage, you can upload an unlimited number of images
+- 删除时同时清理源文件：
+  - R2 文件：直接删除存储桶中的对象；
+  - Telegram Bot API 上传的文件：调用 `deleteMessage` 删除对应消息。
+- 有两类情况只能删除记录：
+  - 旧版 Telegraph 上传的文件没有删除接口；
+  - Telegram 机器人只能删除 48 小时内发送的消息，更早的上传无法删除。
+- 删除前会校验 id 确实存在于 KV 记录中，避免伪造 id 误删存储桶中的其它对象。
+- 接口统一返回 `sourceDeleted` / `sourceState` / `sourceNote`，后台据此提示「记录与源文件已删除」或「记录已删除，但源文件未能删除」。
+- 新增批量删除接口 `POST /api/manage/delete/batch`，一次最多 500 条，返回每个文件的处理结果；网格视图的批量删除使用该接口，不再逐个请求。
 
-2. No need to purchase a server, hosted on Cloudflare's network. When usage does not exceed Cloudflare's free quota, it's completely free
+实现位置：`functions/utils/delete-file.js`、`functions/api/manage/delete/[id].js`、`functions/api/manage/delete/batch.js`、`functions/storage/*`。
 
-3. No need to purchase a domain name, you can use the free second-level domain `*.pages.dev` provided by Cloudflare Pages, and also supports binding custom domain names
+### 6. 图片边缘缓存
 
-4. Pluggable image review, can be enabled as needed — built-in support for Cloudflare Workers AI (no external account) and legacy moderatecontent.com keys. When enabled, inappropriate images will be automatically blocked and no longer loaded
+**原版**：图片响应不下发缓存头。
 
-5. Supports backend image management, allowing you to preview uploaded images online, add to whitelist, blacklist, and other operations
+**本版**：
 
-6. Supports multiple file types (images, videos, audio, and more). Previewable files (images/video/audio/PDF) open directly in the browser instead of being force-downloaded
+- 新增环境变量 `FILE_CACHE_TTL`（单位：秒）。设置后，`/file/...` 和分类可读链接的响应会带上 `Cache-Control: public, max-age=N`。
+- 配合 Cloudflare Cache Rules 即可让图片在边缘缓存，重复访问不再回源到 Telegram / R2。
+- 缓存规则需要同时覆盖 `/file/...` 和 `/<分类>/<文件名>` 两种 URL，具体匹配表达式与注意事项见下文[图片边缘缓存配置](#图片边缘缓存配置)。
 
-7. Optional Basic Auth protection for the upload endpoint and optional short links, both enabled on demand via environment variables
+实现位置：`functions/file/[id].js`、`functions/file/[category]/[name].js`，测试见 `test/file-cache.test.js`。
 
-8. Pluggable storage: files live on Telegram by default, or in a Cloudflare R2 bucket with one environment variable — old links keep working either way
+### 7. 后台三套视图与统一主题
 
-9. Batch upload with a **staging area**: selected files are previewed and can be removed before you send them together, and with Telegram storage one batch of images is **merged into a single album message** instead of one upload per file. Drag & drop and paste support, per-file progress with failure retry, and one-click copy as URL / Markdown / BBCode / HTML; choose a dashboard category per upload, get readable links such as `/bilibili/xxx.jpg`, and attach a note shown in Telegram captions; optional anti-hotlinking via a referer allowlist
+**原版**：一个后台页面内切换网格 / 瀑布流视图，样式较旧。
 
-10. Deployment self-check: when configuration is incomplete the homepage says which environment variable or binding is missing and where to set it, instead of failing on the first upload
+**本版**：
 
-## Optional Features Guide
+- 拆分为三个独立页面，均可从顶部导航互相切换：
+  - `/admin.html`：**表格管理**（默认后台）。文件名前缀搜索、分类筛选、分页、分类管理、黑白名单、删除（含源文件）、预览等。
+  - `/admin-imgtc.html`：**网格视图**。适合按缩略图浏览，支持批量复制链接、批量删除、批量下载、批量黑白名单、文件重命名、失效文件检测。
+  - `/admin-waterfall.html`：**瀑布流视图**。按列展示图片，适合快速浏览。
+- 三个页面统一使用玻璃拟态主题（`site-glass.css`、`admin-imgtc-theme.css`），并与首页共享背景（Bing 壁纸或 `SITE_BACKGROUND`）。
+- 顶部导航均提供「图片管理 / 网格视图 / 瀑布流 / 上传页」入口。
 
-### Image Management Dashboard
+实现位置：`admin.html`、`admin-imgtc.html`、`admin-waterfall.html`、`admin-imgtc.css`、`admin-imgtc-theme.css`、`site-glass.css`。
 
-Disabled by default. To enable: in the Cloudflare Pages backend, click `Settings` -> `Functions` -> `KV namespace bindings` -> `Edit bindings`, enter `img_url` as the `Variable name`, select a pre-created KV namespace as the `KV namespace`, redeploy, then visit http(s)://your-domain/admin to open the dashboard
+### 8. 测试补充
 
-![](https://im.gurl.eu.org/file/a0c212d5dfb61f3652d07.png)
-![](https://im.gurl.eu.org/file/48b9316ed018b2cb67cf4.png)
+在原有测试基础上新增：
 
-The dashboard supports: total image count, filename search, paginated loading, online preview, rename, blacklist/whitelist management, record deletion, and grid/waterfall views. See the [Update Log](#update-log) for detailed descriptions and screenshots of each feature.
+- `test/batch-upload.test.js`：多文件上传、相册分组、失败回退；
+- `test/categories.test.js`：分类 CRUD 与校验；
+- `test/prettylink.test.js`：可读链接生成、冲突后缀、解析与删除；
+- `test/delete-source.test.js`：R2 / Telegram / Telegraph 三类来源的删除与失败回退；
+- `test/file-cache.test.js`：`FILE_CACHE_TTL` 缓存头；
+- `test/file-proxy.test.js`：文件代理行为。
 
-Note: the dashboard "delete" action removes both the record and its source file — R2 objects are deleted from the bucket, and Bot API uploads are removed by deleting their Telegram message. Two cases can only remove the record: **legacy Telegraph uploads have no delete API**, and **bots can only delete messages sent within the last 48 hours**, so older uploads stay. The API and dashboard say so honestly; to merely prevent a file from loading, use the blacklist feature.
+---
 
-### Categories
+## 原版已有、本版保留的功能
 
-Requires the `img_url` KV binding and an enabled dashboard. Categories are managed only from the dashboard (`管理分类`): create, rename, delete, filter the records already loaded in the list by category, and assign a category to each file from the list. The public upload form shows a read-only category picker fed by `GET /api/categories`; leaving it empty uploads the file as uncategorized. Creating, renaming and deleting categories still requires the dashboard. Deleting a category only removes it from the category list — files keep their assignment and are shown as uncategorized.
+以下能力来自原版，本版未改变其行为（部分界面有调整）：
 
-When a file is uploaded with a category and KV is bound, the response uses a readable path such as `/bilibili/xxx.jpg`; `/file/bilibili/xxx.jpg` works as an alias, and the path is stored in KV under an internal `path:` key. If `bilibili/xxx.jpg` is already taken, a numeric suffix is added (`xxx-2.jpg`). Renaming or deleting a category does not move links that were already generated, so old links keep working.
+- Telegram Channel 存储，以及可切换的 Cloudflare R2 存储后端；
+- 可插拔图片审查：Cloudflare Workers AI（推荐）与旧版 moderatecontent.com；
+- 可选短链接（`ENABLE_SHORT_URLS`、`SHORT_URL_LENGTH`）；
+- 后台上传保护与公开上传保护（`BASIC_USER` / `BASIC_PASS`、`UPLOAD_BASIC_USER` / `UPLOAD_BASIC_PASS`）；
+- 防盗链（`ALLOWED_REFERERS`）；
+- 白名单模式（`WhiteList_Mode`）；
+- 站点自定义（`SITE_NAME`、`SITE_TITLE`、`SITE_BACKGROUND`、`HIDE_ADMIN_ENTRY`）；
+- 部署自检（`GET /api/config` 返回 `ready` / `setup`）；
+- 后台分页加载、文件名搜索、黑白名单、图片预览；
+- 旧版 Nuxt 首页（`/index-nuxt.html`）与端到端测试框架。
 
-When storing files in Telegram, every uploaded message gets a caption with the upload time in UTC, the category hashtag (`#bilibili`, or `#未分类` when none), an optional remark supplied on the upload page, and the original filename. Assigning a file to a category from the dashboard updates its Telegram caption in place for Bot API uploads; renaming or deleting a category does not rewrite captions of files that already use it. R2 files and files uploaded before this feature have no Telegram message to edit, so only the dashboard category changes.
+> 这些功能的完整说明、截图与原版更新日志，请参阅[原版中文文档](https://github.com/cf-pages/Telegraph-Image/blob/main/README-zh.md)。本版只对上述改动负责。
 
-#### Dashboard Login
+---
 
-Disabled by default. To enable, add the following environment variables:
+## 部署
 
-| Variable Name | Value |
-| ----------- | ----------- |
-| `BASIC_USER` | Dashboard login username |
-| `BASIC_PASS` | Dashboard login password |
+部署流程与原版相同，简要步骤如下：
 
-![](https://im.gurl.eu.org/file/dff376498ac87cdb78071.png)
+1. Fork 本仓库。
+2. 在 Cloudflare Dashboard 进入 Pages，选择「连接到 Git 提供程序」，选中你 fork 的仓库。
+   - **构建命令**：`npm install`（Functions 依赖 `@cloudflare/pages-plugin-sentry`、`@sentry/tracing`，不安装会报 `Could not resolve "@cloudflare/pages-plugin-sentry"`）；
+   - **构建输出目录**：`/`。
+3. 部署完成后，在项目的「设置 → 环境变量」中添加 `TG_Bot_Token` 和 `TG_Chat_ID`，保存后**重新部署一次**。
+4. 如需后台管理、分类、短链接、图片审查，再按需绑定 `img_url` KV、`img_r2` R2 存储桶、`AI` Workers AI。
 
-Of course, you can also choose not to set these two values, so that accessing the backend management page will not require verification and will skip the login step directly. This design allows you to use it in combination with Cloudflare Access to achieve email verification code login, Microsoft account login, Github account login, and other functions. It can be integrated with the existing login method on your domain without having to remember another set of backend credentials. For adding Cloudflare Access, please refer to the official documentation. Note that the protected path needs to include /admin and /api/manage/\*
+Telegram Bot Token 与 Chat ID 的获取方法与原版完全一致，见[原版文档](https://github.com/cf-pages/Telegraph-Image/blob/main/README-zh.md#如何获取telegram的bot_token和chat_id)。
 
-### Upload Protection
+> 注意：修改环境变量或绑定后，都需要重新部署才会生效。
 
-Uploads are public by default. To protect only the public upload endpoint, set both `UPLOAD_BASIC_USER` and `UPLOAD_BASIC_PASS`; the web page and API uploads will then require Basic Auth (see [Upload API](#upload-api) for API usage). When these two variables are not set, uploads remain public for compatibility with existing deployments.
+---
 
-### Short Links
+## 配置项
 
-Disabled by default. With a KV namespace bound and `ENABLE_SHORT_URLS=true`, uploads return short links like `/file/AbC123` (length configurable via `SHORT_URL_LENGTH`, 4-16, default 6), and the dashboard copy buttons prefer the short link. Existing long links are unaffected and keep working. Files uploaded with a category get a readable category link (see [Categories](#categories)) even when this option is off.
+### 必填（与原版相同）
 
-### Enable Image Review
+| 环境变量 | 示例值 | 说明 |
+| --- | --- | --- |
+| `TG_Bot_Token` | `123468:AAxxxGKrn5` | 从 [@BotFather](https://t.me/BotFather) 获取的 Telegram Bot Token |
+| `TG_Chat_ID` | `-1234567` | 频道 ID，确保 Bot 是该频道或群组的管理员 |
 
-Image review is pluggable. Two providers are built in, and each file is only reviewed once — the verdict is stored in KV (`Label`), so later loads are fast and consume no review quota. Review requires the `img_url` KV binding.
+### 本版新增
 
-**Recommended: Cloudflare Workers AI (no external account needed)**
+| 环境变量 | 示例值 | 说明 |
+| --- | --- | --- |
+| `FILE_CACHE_TTL` | `86400` | 为图片响应下发 `Cache-Control: public, max-age=N`（秒）。不设置则不下发缓存头 |
 
-1. Open your Pages project, go to `Settings` -> `Functions` -> `Workers AI bindings`, add a binding with the variable name `AI`
-2. Redeploy. That's it — with an `AI` binding present, review is enabled automatically (or set `MODERATION_PROVIDER=cloudflare-ai` explicitly)
+### 绑定（与原版相同）
 
-The default model is Llama 3.2 Vision (`@cf/meta/llama-3.2-11b-vision-instruct`); override it with `MODERATION_AI_MODEL`. When no override is set, a built-in fallback chain is tried in order — if Cloudflare ever retires the primary model, review automatically falls through to the next one instead of breaking, and a review failure never blocks an image (fail-open). Workers AI has a free daily allocation (10,000 neurons/day) which is typically plenty, since each image is only reviewed on its first load. Files flagged as adult content are blocked and redirect to the block page.
+| 类型 | 变量名称 | 说明 |
+| --- | --- | --- |
+| KV 命名空间 | `img_url` | 后台管理、分类、短链接、审查结果缓存都依赖它 |
+| R2 存储桶 | `img_r2` | 配合 `STORAGE_PROVIDER=r2` 使用 |
+| Workers AI | `AI` | 启用内置图片审查 |
 
-**Optional: live model discovery.** The `AI` binding can only run models, not list them, so keeping the chain current normally means updating this repo. If you'd rather not depend on that, set `CF_ACCOUNT_ID` and `CF_API_TOKEN` (a token with just the "Workers AI: Read" permission): the review chain is then built from Cloudflare's [live model catalog](https://developers.cloudflare.com/api/resources/ai/subresources/models/methods/list/) — models past their deprecation date are dropped and currently-served vision models are appended automatically. The catalog is cached in KV for 6 hours, and if the catalog API is ever unreachable the built-in chain is used as before.
+### 其余变量
 
-**Legacy: moderatecontent.com**
+`BASIC_USER`、`BASIC_PASS`、`UPLOAD_BASIC_USER`、`UPLOAD_BASIC_PASS`、`ENABLE_SHORT_URLS`、`SHORT_URL_LENGTH`、`MODERATION_PROVIDER`、`MODERATION_AI_MODEL`、`CF_ACCOUNT_ID`、`CF_API_TOKEN`、`ModerateContentApiKey`、`ALLOWED_REFERERS`、`STORAGE_PROVIDER`、`SITE_NAME`、`SITE_TITLE`、`SITE_BACKGROUND`、`HIDE_ADMIN_ENTRY`、`WhiteList_Mode`、`disable_telemetry` 的含义与取值均与原版相同，详见[原版中文文档的配置项一览](https://github.com/cf-pages/Telegraph-Image/blob/main/README-zh.md#配置项一览)。
 
-> [!WARNING]
-> moderatecontent.com has stopped accepting new registrations. This provider is kept only for deployments that already have a working API key. Note that it can only review files uploaded through the old Telegraph channel (it fetches the image from `telegra.ph`); files uploaded via the Telegram Bot API cannot be reviewed by it — use the Workers AI provider instead.
+#### 图片边缘缓存配置
 
-If you have an existing key, set `ModerateContentApiKey` as before; it keeps working unchanged. To turn review off entirely regardless of other settings, set `MODERATION_PROVIDER=none`.
-
-### Anti-Hotlinking
-
-Disabled by default. Set `ALLOWED_REFERERS` to a comma-separated list of hostnames allowed to embed your files, e.g. `myblog.com,*.example.com` (the `*.` prefix matches the domain and all of its subdomains). Requests from other sites receive `403`. Requests with no referer (direct browser visits, curl, native apps) and requests from your own domain are always allowed, so enabling this never breaks direct links.
-
-### R2 Storage
-
-By default files are stored on Telegram. To store new uploads in Cloudflare R2 instead (no 20MB serving limit, no Telegram rate limits, but subject to [R2 free quota](https://developers.cloudflare.com/r2/pricing/)):
-
-1. Create an R2 bucket, then in `Settings` -> `Functions` -> `R2 bucket bindings` add it with the variable name `img_r2`
-2. Set the environment variable `STORAGE_PROVIDER=r2` and redeploy
-
-Switching is safe at any time: R2 file ids are self-describing (`/file/r2-...`), so previously uploaded Telegram files keep loading even after you switch, and vice versa.
-
-### Site Customization
-
-The homepage reads its configuration from `GET /api/config` at load time, so you can rebrand without editing any HTML: set `SITE_NAME` (header), `SITE_TITLE` (browser tab), `SITE_BACKGROUND` (background image URL), and `HIDE_ADMIN_ENTRY=true` to hide the dashboard link. The same endpoint is available to any custom frontend you build against this backend.
-
-### Whitelist Mode
-
-With the image management feature enabled, set the environment variable `WhiteList_Mode` to `true` and only images added to the whitelist will be loaded. Uploaded images need to be approved before they can be displayed, which prevents inappropriate images from loading to the greatest extent
-
-### Bind Custom Domain
-
-In the custom domain section of Pages, bind a domain name that exists in Cloudflare. For domain names hosted in Cloudflare, DNS records will be automatically modified
-![2](https://telegraph-image.pages.dev/file/29546e3a7465a01281ee2.png)
-
-### Enable Cloudflare Caching
-
-Once an image is cached at the edge, repeat visits no longer hit Telegram/R2 — pages load faster and Telegram sees fewer requests.
-
-Images have two URL shapes, and the cache rule must cover both:
-
-| Shape | Example |
-| --- | --- |
-| ID / short link | `https://your-domain/file/xxx.png`, `https://your-domain/file/AbC123` |
-| Pretty category link | `https://your-domain/<category>/<name>`, e.g. `/mowt_bilibili/019.png` |
-
-1. The site needs a **custom domain** (`*.pages.dev` is not part of your Cloudflare zone, so you cannot attach Cache Rules to it), with the DNS record proxied (orange cloud).
-2. Add the `FILE_CACHE_TTL` environment variable to the Pages project, in seconds, e.g. `86400` (1 day), then redeploy. Image responses now carry `Cache-Control: public, max-age=86400`.
-3. In the Cloudflare dashboard go to `Caching` -> `Cache Rules` and create a rule (the free plan includes 10) with this expression:
+1. 站点需绑定**自定义域名**（`*.pages.dev` 无法配置缓存规则），并在 Cloudflare 中开启代理（橙色云朵）。
+2. 添加环境变量 `FILE_CACHE_TTL`（如 `86400`）并重新部署。
+3. 在 Cloudflare「缓存 → Cache Rules」中新建规则，匹配表达式建议：
 
    ```
    (starts_with(http.request.uri.path, "/file/"))
    or (http.request.uri.path.extension in {"png" "jpg" "jpeg" "gif" "webp" "avif" "bmp" "svg" "ico" "mp4" "webm" "mov" "m4v" "mp3" "ogg" "wav" "m4a" "pdf"})
    ```
 
-   The second line matches on **file extension**: `http.request.uri.path.extension` is the lowercased extension of the last path segment, without the dot (`""` when there is none), so pretty links of *every* category are covered and new categories need no rule change. To cache only one category, replace it with `or (starts_with(http.request.uri.path, "/<category>/"))`; both forms can also be combined. Matching on the whole image hostname also works, but read note 2 below first.
+4. 缓存资格选「符合缓存条件」，边缘 TTL 与浏览器 TTL 均选「遵循源站」。
 
-   Extension matching also makes static assets such as `/assets/xxx.png` or `/favicon.ico` cache-eligible; since edge TTL is `Respect origin`, their own `Cache-Control` (usually `max-age=0`) still applies, so this is harmless. Do not use a catch-all like `wildcard "/*"` instead.
-4. Rule action: cache eligibility `Eligible for cache`, edge TTL `Respect origin` (so `FILE_CACHE_TTL` is used), browser TTL `Respect origin`.
-5. Verify with `curl -I https://your-domain/file/xxx.jpg` or `curl -I https://your-domain/<category>/xxx.jpg` — a `cf-cache-status: HIT` response header (after the first `MISS`) means the image was served from cache.
+注意：
 
-Notes:
+- 命中缓存时请求不会进入 Pages Functions，防盗链、白名单、黑名单和图片审查只对回源请求生效。
+- 删除或拉黑图片不会自动清除已缓存的边缘副本，需要在 Cloudflare 控制台按 URL 或前缀清除缓存。
+- 不建议把整个域名设为缓存范围，以免缓存 HTML 页面或 JSON 接口。
 
-- Cache hits do not run the Pages Function, so `ALLOWED_REFERERS` (anti-hotlinking), `WhiteList_Mode`, the blocklist and image review only apply to requests that reach the origin. Pick a short TTL if you rely on them, or accept the verdict made on the first origin request.
-- Do **not** mark the entire hostname as `Eligible for cache`: with edge TTL `Respect origin`, any 200 response without a `Cache-Control` header falls back to Cloudflare's default TTL (about 2 hours), which can cache the HTML shell or some JSON endpoints.
-- With the extension-based expression, new categories need no rule change. If a pretty link has no file extension (e.g. `/category/abc`), it is not covered by the extension condition — add `or starts_with(..., "/category/")` for it.
-- Deleting or blocking an image does **not** purge the edge copy — purge by URL or prefix in the Cloudflare dashboard.
-- Image ids are random and their content never changes, so a long TTL is safe.
+---
 
-## Upload API
+## API 变化
 
-The upload endpoint is `POST /upload` using `multipart/form-data`, with a single file in a field named `file`:
+### `POST /upload`
 
-```bash
-curl -F "file=@/path/to/image.png" https://your.domain/upload
-```
+在原版基础上新增：
 
-To upload several files at once, repeat the same `file` field name (or use `files[]`):
+- 一次提交多个文件：重复使用 `file` 字段，响应按提交顺序返回数组。
+- `categoryId`：可选，来自 `GET /api/categories`；id 不存在时整批返回 `400`，不会上传。
+- `remark`：可选，最多 200 字，写入文件记录和 Telegram caption。
 
 ```bash
-curl -F "file=@a.png" -F "file=@b.png" -F "file=@c.png" https://your.domain/upload
+curl -F "file=@a.png" -F "file=@b.png" \
+     -F "categoryId=cat-1234abcd" \
+     -F "remark=周末露营" \
+     https://your.domain/upload
 ```
-
-The response is a JSON array in the same order as the uploaded files, where `src` is the file's access path (with short links enabled, this returns the short link directly; a categorized upload returns its readable category path):
 
 ```json
-[{ "src": "/file/abc123def456.png" }, { "src": "/file/def456abc123.jpg" }]
+[
+  { "src": "/bilibili/a.png" },
+  { "src": "/bilibili/b.png" }
+]
 ```
 
-With Telegram storage, the photos and videos in one request are merged into **one album message in selection order** (up to 10 items per message; a photo over 10 MB is delivered as a document on its own); MP3/M4A audio and other files are grouped by type (up to 9 items per message), audio formats `sendAudio` does not accept are sent as documents, different media kinds never share an album, and files that fit no album are sent on their own. This cuts the number of requests and stays clear of the Bot API rate limit. Each file in an album gets its own numbered caption (e.g. `📄 [1/3] a.png`). A rate-limited or 5xx album is retried as a whole first; if it still fails, the files fall back to **sequential** individual sends instead of failing as a batch. See [telegram-album.js](functions/utils/telegram-album.js).
+### 新增接口
 
-An optional `categoryId` field can be sent to assign the file to a dashboard category. The id is the one returned by `GET /api/categories`; an unknown id returns `400` before anything is uploaded:
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| `GET` | `/api/categories` | 公开读取分类列表 |
+| `POST` | `/api/manage/categories` | 后台分类增删改（`create` / `rename` / `delete`） |
+| `POST` | `/api/manage/delete/batch` | 批量删除记录与源文件，一次最多 500 条 |
 
-```bash
-curl -F "file=@/path/to/image.png" -F "categoryId=cat-1234abcd" https://your.domain/upload
-```
+### 行为变化
 
-For batch uploads `categoryId` applies to the whole request, and an unknown id rejects the entire batch.
+- `DELETE /api/manage/delete/<id>`：现在会同时删除源文件，并返回 `sourceDeleted` / `sourceState` / `sourceNote`。
+- 图片可读链接 `/<分类>/<文件名>` 为新增形式，原 `/file/<id>` 与短链接继续有效。
 
-An optional `remark` field (up to 200 characters) can be sent with the upload. It is stored with the file and, when storing to Telegram, appended to the message caption:
+---
 
-```bash
-curl -F "file=@/path/to/image.png" -F "remark=weekend trip" https://your.domain/upload
-```
-
-If `UPLOAD_BASIC_USER` and `UPLOAD_BASIC_PASS` are configured, include Basic Auth with the request:
-
-```bash
-curl -u uploader:strong-password -F "file=@/path/to/image.png" https://your.domain/upload
-```
-
-The endpoint works with upload tools that support custom web image hosts, such as PicGo.
-
-> [!NOTE]
-> When storing to Telegram (the default), uploads are subject to Telegram's Bot API rate limit of roughly **20 messages per minute per channel**. Merging into albums turns N images into 1 message (at most 10 images per message), so a typical batch only consumes one or two messages; you should still pace very large batches (hundreds of files), or switch to [R2 storage](#r2-storage), which has no such limit.
-
-## Limitations and Free Quotas
-
-1. Files are uploaded via the Telegram Bot API and stored on Telegram's servers. Uploads are limited by the Bot API (about 50MB per file), but the Bot API file download endpoint (getFile) only supports files up to 20MB, so files larger than 20MB cannot be served back after upload — treat 20MB as the practical per-file limit. Telegram also rate-limits bots to about 20 messages per minute per channel, which caps sustained upload throughput. Both limits disappear when using [R2 storage](#r2-storage) instead
-
-2. Due to the use of Cloudflare's network, image loading speed may not be guaranteed in some regions
-
-3. The free version of Cloudflare Function is limited to 100,000 requests per day (i.e., the total number of uploads or image loads cannot exceed 100,000). If exceeded, you may need to purchase the paid plan of Cloudflare Function
-
-With the image management feature enabled, Cloudflare KV free quotas also apply:
-
-- Cloudflare KV only has a free write quota of 1000 times per day. Each new image loaded will consume this write quota. If this quota is exceeded, the image management backend will not be able to record newly loaded images
-- Maximum of 100,000 free read operations per day. Each image load will consume this quota (when there is no cache. If your domain has cache enabled on Cloudflare, this quota will only be consumed when the cache misses). If exceeded, blacklist and whitelist features may fail
-- Maximum of 1,000 free delete operations per day. Each image record will consume this quota. If exceeded, you will not be able to delete image records
-- Maximum of 1,000 free list operations per day. Each time you open or refresh the backend /admin, it will consume this quota. If exceeded, backend image management will be affected
-
-In most cases, the free quota is basically sufficient and can be slightly exceeded. It doesn't stop immediately when exceeded. Each quota is calculated separately. When a certain operation exceeds the free quota, only that operation will be suspended and will not affect other functions. That is, even if my free write quota is used up, my read and write functions are not affected, images can load normally, I just can't see new images in the image management backend.
-
-If your free quota is not enough, you can purchase the paid version of Cloudflare Workers from Cloudflare yourself, starting at $5 per month, pay-as-you-go, without the above quota limitations
-
-In addition, changes made to environment variables will take effect on the next deployment. If you changed `Environment Variables` to enable or disable a certain function, remember to redeploy.
-
-![](https://im.gurl.eu.org/file/b514467a4b3be0567a76f.png)
-
-## How to Update if Already Deployed?
-
-Updating is actually very simple. Just refer to the update log, first go to the Cloudflare Pages backend, set the required environment variables in advance and bind the KV namespace, then go to your previously forked repository on Github and select `Sync fork`->`Update branch`. After a while, Cloudflare Pages will detect that your repository has been updated and will automatically deploy the latest code
-
-You can also enable automatic syncing: after forking, go to your repository's Actions page, enable Workflows and the Upstream Sync Action to sync with upstream hourly (see the July 2024 section of the [Update Log](#update-log) for illustrated instructions).
-
-## FAQ
-
-**Deployment fails with "Missing entry-point to Worker script or to assets directory"**
-
-This happens when the project is deployed as a Worker instead of a Pages project (e.g. `wrangler deploy`, or picking "Workers" when connecting the repository). This repository has no Worker entry point — it is a **Pages** project using file-based Functions. Deploy it via `Workers & Pages` -> `Create` -> **`Pages`** -> `Connect to Git`, set the build command to `npm install` (the Functions' npm dependencies must be installed at build time), and set the build output directory to `/`. From the CLI, the equivalent is `wrangler pages deploy .`, not `wrangler deploy`.
-
-**Images stopped loading / uploads fail after a while**
-
-Check the Telegram rate limit (about 20 messages per minute per channel, see [Upload API](#upload-api)) and the [Cloudflare free quotas](#limitations-and-free-quotas). Also make sure `TG_Bot_Token` and `TG_Chat_ID` are set and the bot is still an administrator of the channel.
-
-**Does changing an environment variable take effect immediately?**
-
-No — go to `Deployments` and redeploy once after any change to environment variables or bindings.
-
-## Local Development and Testing
+## 本地开发与测试
 
 ```bash
 npm install
-npm start      # start a local dev server (wrangler pages dev on port 8080; dashboard credentials default to admin/123)
-npm test       # run the unit tests (mocha) — this is what CI runs
+npm start      # wrangler pages dev，端口 8080，后台账号密码默认 admin/123
+npm test       # 单元测试（mocha）
 ```
 
-**End-to-end tests** drive a real browser via Playwright. They are an optional suite, so Playwright is deliberately not a project dependency (otherwise every contributor's `npm install` would pull a browser download). Install it once before the first run:
+端到端测试为可选项，需自行安装 Playwright：
 
 ```bash
 npm install --no-save playwright && npx playwright install chromium
+npm run start:r2   # 终端 1：使用本地模拟 R2，无需 Telegram 凭据
+npm run test:e2e   # 终端 2
 ```
 
-Then start a dev server in one terminal and run the suite in another. Prefer `start:r2`, which points storage at a locally simulated R2 bucket so the whole upload path works without any Telegram credentials:
+端到端测试覆盖待传区、批量上传、拖拽上传、文件取回、四种输出格式、配置自检和后台页面，截图输出在 `test/e2e/output/`。可用 `E2E_BASE_URL` 指定站点地址，用 `E2E_CHROMIUM` 指定 Chromium 可执行文件路径。
 
-```bash
-npm run start:r2   # terminal 1
-npm run test:e2e   # terminal 2
-```
+> 后台页面从 `cdn.jsdelivr.net` 加载 Vue 与 Element UI，无法访问该 CDN 时后台会显示空白。
 
-The end-to-end suite covers batch upload (including the staging area: no links until you send, files leave the staging area afterwards), drag-and-drop, file retrieval and Content-Type, all four output formats, the setup self-check notice, and the dashboard; screenshots land in `test/e2e/output/`. The Telegram album merging logic is covered by `test/batch-upload.test.js` under `npm test` using a mocked Bot API. Env vars: `E2E_BASE_URL` (default http://localhost:8080) and `E2E_CHROMIUM` (path to a Chromium binary, for environments where Playwright cannot download its own).
+---
 
-> The dashboard (/admin) loads Vue and Element UI from cdn.jsdelivr.net, so it renders blank where that CDN is unreachable — the end-to-end suite detects this and skips the dashboard check instead of failing.
+## 本版更新记录
 
-### Thanks
+### 2026-12-06 — 缓存与视觉
 
-Ideas and code provided by Hostloc @feixiang and @乌拉擦
+- 新增 `FILE_CACHE_TTL`，为图片响应下发 `Cache-Control`，配合 Cloudflare Cache Rules 实现边缘缓存；新增 `test/file-cache.test.js`。
+- 首页与后台统一玻璃拟态主题，新增 `site-glass.css`。
+- 首页背景抽成共享的 `site-background.js`：首页与后台共用同一背景，Bing 壁纸轮播按时钟相位跨页面同步，`SITE_BACKGROUND` 仍然优先。
+- 后台三个页面补全导航与响应式布局。
 
-## Update Log
-December 5, 2026 - Deleting a record now deletes its source file
+### 2026-12-05 — 删除源文件与相册上传
 
-- The dashboard "delete" action now removes the **source file as well**: R2 objects are deleted from the bucket, and Bot API uploads are removed with `deleteMessage` on their Telegram message
-- Legacy Telegraph files have no delete API — only their record is removed, and both the API response and the dashboard say the source is still there. The same applies to **messages older than 48 hours**, which bots are not allowed to delete (`sourceState: "too_old"`), and to a missing storage binding or a failed delete
-- The id is verified against the KV record before touching storage, so a forged id cannot remove an unrelated bucket object (R2 delete succeeds even for missing keys)
-- New batch endpoint `POST /api/manage/delete/batch` (up to 500 ids per request) returning one result per file; the waterfall dashboard's batch delete now uses it instead of one request per file
-- Delete results now carry `sourceDeleted` / `sourceState` / `sourceNote`, which the dashboard uses to say whether the source went too
-- New `test/delete-source.test.js` covers R2, Telegram and Telegraph sources plus failure fallbacks
+- 后台删除记录时一并删除 R2 对象或 Telegram 消息，返回 `sourceDeleted` / `sourceState` / `sourceNote`；旧版 Telegraph 文件与超过 48 小时的 Telegram 消息只删记录。
+- 新增批量删除接口 `POST /api/manage/delete/batch`，网格视图的批量删除改用该接口。
+- 首页新增待传区；Telegram 存储支持相册合并、分组与失败串行回退。
+- `POST /upload` 支持多文件、`categoryId`、`remark`。
+- 新增 `test/delete-source.test.js`、`test/batch-upload.test.js`。
 
-December 5, 2026 - Staging Area & Merged Telegram Uploads
+### 2026-12-04 — 分类、可读链接与界面重做
 
-- The homepage batch upload gained a **staging area**: selected files queue as thumbnails with a count, total size and a "will be merged into N messages" hint, and can be removed individually or cleared before sending
-- With Telegram storage, the photos and videos of one request are **merged into one album message in selection order** (up to 10 items per message), MP3/M4A audio and other files are grouped by type (up to 9 items per message), audio formats `sendAudio` does not accept are sent as documents, and other media kinds are not mixed into the same album. A failed album falls back to sequential individual sends, and an oversized file only fails itself
-- `POST /upload` accepts several `file` fields at once and answers in request order; the batching planner and its unit tests live in `test/batch-upload.test.js`
-- The end-to-end suite covers the staging-area interactions (no stored files before sending, files leave the area afterwards)
+- 新增分类管理：后台 CRUD、公开分类接口、上传时选择分类。
+- 新增可读链接 `/<分类>/<文件名>` 与 `/file/<分类>/<文件名>` 别名，冲突自动加数字后缀；新增 `test/categories.test.js`、`test/prettylink.test.js`。
+- Telegram caption 增加 UTC 时间、分类标签、备注和原始文件名；后台改分类时尽力同步 caption。
+- 首页与后台页面整体重做，后台拆分为表格管理、网格视图、瀑布流三个页面，新增 `admin-imgtc-theme.css`。
+- 停止上游自动同步，本仓库转为独立维护。
 
-July 19, 2026 - Pluggable Storage & Review, New Homepage, Anti-Hotlinking
+---
 
-- **Image review is now pluggable**, with a new built-in provider based on Cloudflare Workers AI (bind `AI`, no external account needed) — moderatecontent.com has stopped accepting registrations and its provider is kept for legacy keys only; review verdicts are now cached per file, so each file is reviewed at most once (#203/#196/#174/#166/#85/#49)
-- **Storage is now pluggable**: `STORAGE_PROVIDER=r2` with an `img_r2` R2 bucket binding stores new uploads in Cloudflare R2, lifting the 20MB serving limit and Telegram rate limits; Telegram remains the default and old files keep loading either way (#181/#118)
-- **Rebuilt the homepage as a dependency-free single file** with batch upload, drag & drop, paste-to-upload, per-file progress, and URL/Markdown/BBCode/HTML link copying; the old Nuxt page remains at `/index-nuxt.html` (#2/#5/#51/#92/#123/#156/#194)
-- **Site customization via environment variables**: `SITE_NAME`, `SITE_TITLE`, `SITE_BACKGROUND`, `HIDE_ADMIN_ENTRY`, served to any frontend through the new `GET /api/config` endpoint (#55/#84/#107/#138/#195)
-- **Anti-hotlinking** via the `ALLOWED_REFERERS` referer allowlist, off by default and fully backward compatible (#78/#121)
-- Documented the Telegram ~20 messages/minute/channel rate limit (#245) and added a FAQ for the "Missing entry-point" deployment error (#267)
+## 致谢
 
-July 19, 2026 - Upload Protection, Short Links, and Preview Update
+- 原版项目：[cf-pages/Telegraph-Image](https://github.com/cf-pages/Telegraph-Image)，作者及所有贡献者。
+- Hostloc @feixiang 和 @乌拉擦 提供的思路和代码。
+- BrowserStack 与 Cloudflare 对原版项目的支持。
 
-- Added optional Basic Auth protection for the upload endpoint via `UPLOAD_BASIC_USER` and `UPLOAD_BASIC_PASS`, thanks to @ytagent and @lelouch0823 (#278/#279)
-- Added optional short links: enable with `ENABLE_SHORT_URLS` and configure the length with `SHORT_URL_LENGTH`; uploads then return links like `/file/AbC123` and the dashboard copy buttons prefer the short link, thanks to @wyksean448 (#226/#305)
-- Previewable files (images, video, audio, PDF) now open directly in the browser instead of being force-downloaded (#279)
-- Fixed incorrect Content-Type on files stored via the Bot API, which prevented images from rendering on GitHub and other strict clients, thanks to @gynamics (#233/#305)
-- Fixed the broken rename feature in the dashboard, and refactored core functions with unit test coverage, thanks to @ytagent (#277/#304)
-- The dashboard "delete" action is now explicitly record-only and does not remove the source file from Telegram (#279)
-
-> This changed on 5 December 2026: delete now removes the source file too — see the update log above.
-
-August 15, 2025 - Dashboard Loading Performance Update
-
-- The dashboard file list now loads in pages (KV cursor pagination + load more) instead of fetching all records at once (#253)
-- Dashboard search now filters by filename prefix on the server (#254)
-
-July 6, 2024 - Backend Management Page Update
-
-- Support for two new management page views (Grid view and Waterfall view)
-
-    1. Grid view, thanks to @DJChanahCJD for the submitted code
-        Supports batch delete/copy links
-        Supports sorting in reverse chronological order
-        Supports pagination
-        ![](https://camo.githubusercontent.com/a0551aa92f39517f0b30d86883882c1af4c9b3486e540c7750af4dbe707371fa/68747470733a2f2f696d6774632d3369312e70616765732e6465762f66696c652f6262616438336561616630356635333731363237322e706e67)
-    2. Waterfall view, thanks to @panther125 for the submitted code
-        ![](https://camo.githubusercontent.com/63d64491afc5654186248141bd343c363808bf8a77d3b879ffc1b8e57e5ac85d/68747470733a2f2f696d6167652e67696e636f64652e6963752f66696c652f3930346435373737613363306530613936623963642e706e67)
-
-- Added automatic update support
-
-    Now forked projects can automatically sync with the upstream repository to automatically install the latest project features, thanks to @bian2022
-
-    Steps to enable automatic updates:
-        After you fork the project, due to Github's limitations, you need to manually go to the Actions page of your forked project to enable Workflows, and enable Upstream Sync Action. Once enabled, automatic updates will occur hourly:
-        ![](https://im.gurl.eu.org/file/f27ff07538de656844923.png)
-        ![](https://im.gurl.eu.org/file/063b360119211c9b984c0.png)
-    `If you encounter Upstream Sync execution errors, please manually Sync Fork once!`
-
-    Manually update code
-
-    If you want to manually update immediately, you can check [Github's documentation](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/working-with-forks/syncing-a-fork) to learn how to sync your forked project with upstream code.
-
-    You can star/watch this project or follow the author to receive notifications of new feature updates.
-- Added remote telemetry
-
-    You can opt out of telemetry by adding the `disable_telemetry` environment variable
-
-January 18, 2023 - Image Management Feature Update
-
-1. Support for image management feature, disabled by default. To enable, after deployment, go to the backend and click `Settings`->`Functions`->`KV Namespace Bindings`->`Edit Bindings`->`Variable Name` enter: `img_url` `KV Namespace` select the KV storage space you created in advance. After enabling, visit http(s)://your-domain/admin to open the backend management page
-| Variable Name | KV Namespace |
-| ----------- | ----------- |
-| img_url | Select the KV storage space created in advance |
-
-![](https://im.gurl.eu.org/file/a0c212d5dfb61f3652d07.png)
-![](https://im.gurl.eu.org/file/48b9316ed018b2cb67cf4.png)
-
-2. The backend management page has a new login verification feature, also disabled by default. To enable, after deployment, go to the backend and click `Settings`->`Environment Variables`->`Define variables for production`->`Edit variables` and add the variables shown in the table below to enable login verification
-| Variable Name | Value |
-| ----------- | ----------- |
-| `BASIC_USER` | Backend management page login username |
-| `BASIC_PASS` | Backend management page login password |
-
-![](https://im.gurl.eu.org/file/dff376498ac87cdb78071.png)
-
-Of course, you can also choose not to set these two values, so that accessing the backend management page will not require verification and will skip the login step directly. This design allows you to use it in combination with Cloudflare Access to achieve email verification code login, Microsoft account login, Github account login, and other functions. It can be integrated with the existing login method on your domain without having to remember another set of backend credentials. For adding Cloudflare Access, please refer to the official documentation. Note that the protected path needs to include /admin and /api/manage/\*
-
-You can also protect the public upload endpoint separately by setting both `UPLOAD_BASIC_USER` and `UPLOAD_BASIC_PASS`. When these two variables are not set, uploads remain public for compatibility with existing deployments.
-
-3. Added image total count statistics
-When the image management feature is enabled, you can view the number of images in the record at the top of the backend
-
-![](https://im.gurl.eu.org/file/b7a37c08dc2c504199824.png)
-
-4. Added image filename search
-When the image management feature is enabled, you can use the image filename in the backend search box to quickly search and locate the images you need to manage
-
-![](https://im.gurl.eu.org/file/faf6d59a7d4a48a555491.png)
-
-5. Added image status display
-When the image management feature is enabled, you can view the current status of the image in the backend { "ListType": "None", "TimeStamp": 1673984678274 }
-ListType indicates whether the image is currently in the blacklist or whitelist. None means it's neither in the blacklist nor the whitelist, White means it's in the whitelist, Block means it's in the blacklist. TimeStamp is the timestamp when the image was first loaded. If image review API is enabled, the image review result will also be displayed here, identified by Label
-
-![](https://im.gurl.eu.org/file/6aab78b83bbd8c249ee29.png)
-
-6. Added blacklist feature
-When the image management feature is enabled, you can manually add images to the blacklist in the backend. Images on the blacklist will not load properly
-
-![](https://im.gurl.eu.org/file/fb18ef006a23677a52dfe.png)
-
-7. Added whitelist feature
-When the image management feature is enabled, you can manually add images to the whitelist in the backend. Images on the whitelist will always load properly, bypassing the image review API results
-
-![](https://im.gurl.eu.org/file/2193409107d4f2bcd00ee.png)
-
-8. Added record deletion feature
-When the image management feature is enabled, you can manually delete image records in the backend. In the current version this removes both the record and its source file (R2 objects directly, Bot API files by deleting their Telegram message); legacy Telegraph files have no delete API, so only the record is removed. To prevent the file from loading, use the blacklist feature mentioned in point 6 above.
-
-9. Added program running mode: Whitelist mode
-When the image management feature is enabled, in addition to the default mode, this update also adds a new running mode. In this mode, only images added to the whitelist will be loaded. Uploaded images need to be approved before they can be displayed, which prevents inappropriate images from loading to the greatest extent. To enable, please set the environment variable: WhiteList_Mode=="true"
-
-10. Added backend image preview feature
-When the image management feature is enabled, you can preview images loaded through your domain in the backend. Click on images to zoom in, zoom out, rotate, and perform other operations
-
-![](https://im.gurl.eu.org/file/740cd5a69672de36133a2.png)
-
-### Sponsorship
-
-This project is tested with BrowserStack.
-
-This project is support by [Cloudflare](https://www.cloudflare.com/).
+本项目在原版基础上修改，同样采用 [CC0 1.0](LICENSE) 协议。
